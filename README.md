@@ -1,4 +1,4 @@
-# DPE Finder
+# DPEFINDER
 
 Carte des DPE récents (données ouvertes ADEME) et création de tournées de prospection en porte-à-porte.
 
