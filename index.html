@@ -190,6 +190,12 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .donebar .btn{background:#fff;color:var(--ok);border-color:#fff}
 .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}
 .cta{width:100%;margin:0 0 14px}
+.modal{position:fixed;inset:0;z-index:2500;background:#0008;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.mbox{background:var(--bg);border-radius:16px;padding:20px;width:min(420px,100%);max-height:92vh;overflow:auto;text-align:center}
+.mbox h3{margin:0 0 4px;font-size:20px}
+.qr{background:#fff;border-radius:12px;padding:12px;margin:14px auto;width:min(300px,100%)}
+.qr svg{width:100%;height:auto;display:block}
 .fieldon .modebadge,.fieldon .legend{display:none}
 .recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .field.on{display:flex}
@@ -429,6 +435,12 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
   <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><a class="btn pri" id="fNav" target="_blank" rel="noopener">Itinéraire</a><button class="btn dark" id="fNext">Suiv. →</button></div>
 </section>
 
+<div class="modal" id="phoneModal" role="dialog" aria-label="Envoyer la tournée sur le téléphone"><div class="mbox">
+  <h3>Scanner avec ton téléphone</h3><p class="sub" id="pmSub"></p>
+  <div class="qr" id="pmQr">Préparation…</div>
+  <p class="hint" style="text-align:left">Ouvre l'appareil photo du téléphone et vise le code : la tournée s'ouvre dans DPE Finder avec les mêmes arrêts, dans le même ordre. Tu peux aussi copier le lien et te l'envoyer par SMS ou e-mail.</p>
+  <div class="exports"><button class="btn" id="pmCopy">Copier le lien</button><button class="btn dark" id="pmClose">Fermer</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1164,6 +1176,7 @@ function renderTour(fit){
       <button class="btn" id="expCsv">Feuille de route CSV</button>
       <button class="btn" id="copyTxt">Copier le texte</button>
       <button class="btn" id="saveTour">Enregistrer la tournée</button>
+      <button class="btn dark" id="sendPhone" style="grid-column:1/-1">Envoyer sur mon téléphone (QR code)</button>
       <button class="btn" id="printTour">Imprimer</button>
     </div>
     <h2>Ouvrir dans Google Maps <span>${Math.ceil(t.stops.length/9)} tronçon${t.stops.length>9?'s':''}</span></h2>
@@ -1185,6 +1198,7 @@ function renderTour(fit){
   $('#expCsv').onclick = () => exportTourCsv(t);
   $('#copyTxt').onclick = () => copy(tourText(t));
   $('#saveTour').onclick = saveTour;
+  $('#sendPhone').onclick = () => sendToPhone(t);
   $('#printTour').onclick = () => { try{ window.print(); }catch(e){ toast('Impression indisponible ici'); } };
   box.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>moveStop(+b.dataset.up,-1));
   box.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>moveStop(+b.dataset.down,1));
@@ -1230,6 +1244,65 @@ function tourText(t){
     t.stops.map((s,i)=>`${i+1}. ${tt.clockAt(tt.legs[i].arr)} · ${s.addr}\n   ${s.recs.map(r=>`DPE ${r.etiquette_dpe} du ${fmtD(r.date_etablissement_dpe)}${r.complement_adresse_logement?' · '+r.complement_adresse_logement:''}`).join('\n   ')}`).join('\n') +
     `\n\nGoogle Maps :\n${gmLinks(t).map(u=>u.url).join('\n')}`;
 }
+/* ---------- partage de tournée vers le téléphone (lien / QR code) ---------- */
+const APP_URL = 'https://louiisbrb.github.io/DPEFINDER/';
+const b64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0));
+async function packTour(t){
+  const o = {v:1, s:[+t.start.ll[0].toFixed(6), +t.start.ll[1].toFixed(6), t.start.label], m:t.travel, p:t.per, c:t.cap, l:t.loop?1:0, b:t.budget, h:t.startTime, k:t.stops.map(s=>s.recs.map(r=>r.numero_dpe).filter(Boolean))};
+  const raw = new TextEncoder().encode(JSON.stringify(o));
+  if(window.CompressionStream){ try{ const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'z'+b64u(z); }catch(e){} }
+  return 'j'+b64u(raw);
+}
+async function unpackTour(str){
+  let bytes = unb64u(str.slice(1));
+  if(str[0]==='z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function loadQRLib(){ return window.qrcode ? Promise.resolve() : new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); }); }
+async function sendToPhone(t){
+  const m = $('#phoneModal'); m.classList.add('on'); $('#pmQr').textContent = 'Préparation…';
+  $('#pmSub').textContent = `${t.stops.length} arrêts · ${t.stops.reduce((a,s)=>a+s.n,0)} logements`;
+  const link = APP_URL + '#t=' + await packTour(t);
+  $('#pmCopy').onclick = () => copy(link);
+  try{ await loadQRLib(); const qr = qrcode(0,'L'); qr.addData(link); qr.make(); $('#pmQr').innerHTML = qr.createSvgTag({cellSize:4, margin:2, scalable:true}); }
+  catch(e){ $('#pmQr').textContent = 'QR code indisponible ici : utilise « Copier le lien ».'; }
+}
+$('#pmClose').onclick = () => $('#phoneModal').classList.remove('on');
+$('#phoneModal').onclick = e => { if(e.target.id==='phoneModal') $('#phoneModal').classList.remove('on'); };
+async function importTourFromHash(){
+  const h = location.hash; if(!h.startsWith('#t=')) return;
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  const ld = $('#loading'); ld.classList.add('on'); ld.textContent = 'Ouverture de la tournée…';
+  try{
+    const o = await unpackTour(h.slice(3));
+    const ids = o.k.flat();
+    const recs = new Map();
+    for(let i=0;i<ids.length;i+=80){
+      const chunk = ids.slice(i,i+80);
+      const p = new URLSearchParams({size:String(chunk.length), select:SELECT.join(','), numero_dpe_in:chunk.join(',')});
+      for(const ds of ['exist','neuf']){
+        let j; try{ const r = await fetch(API+DS[ds]+'/lines?'+p); if(!r.ok) continue; j = await r.json(); }catch(e){ continue; }
+        (j.results||[]).forEach(r=>recs.set(r.numero_dpe, norm(r,ds)));
+        if(chunk.every(id=>recs.has(id))) break;
+      }
+    }
+    const stops = o.k.map(list=>list.map(id=>recs.get(id)).filter(r=>r&&r.ll)).filter(l=>l.length).map(rs=>{
+      const r0 = rs[0];
+      return {key:stopKey(r0), ll:r0.ll, addr:r0.adresse_ban||r0.adresse_brut||'Adresse inconnue', street:r0.numero_voie_ban?`${r0.numero_voie_ban} ${r0.nom_rue_ban||''}`.trim():(r0.adresse_ban||''), city:[r0.code_postal_ban,r0.nom_commune_ban].filter(Boolean).join(' '), n:rs.length, last:rs.map(r=>r.date_etablissement_dpe).sort().pop(), worst:rs.reduce((m,r)=>Math.max(m,worstIdx(r.etiquette_dpe)),-1), recs:rs};
+    });
+    if(!stops.length) throw new Error('aucun DPE retrouvé');
+    S.tour = {id:Date.now(), name:'', created:new Date().toISOString(), start:{ll:[o.s[0],o.s[1]], label:o.s[2]}, travel:o.m||'foot', per:o.p||4, cap:o.c||20, loop:!!o.l, budget:o.b||120, startTime:o.h||'09:00', stops, osrm:null};
+    S.travel = S.tour.travel; segSet('#travel','m',S.travel);
+    store.set('lastTour', S.tour);
+    saveTour();
+    switchTab('tour'); renderTour(true);
+    toast(`Tournée reçue : ${stops.length} arrêts`);
+  }catch(e){ toast('Impossible d\'ouvrir la tournée partagée ('+e.message+')', 5000); }
+  finally{ ld.classList.remove('on'); }
+}
+addEventListener('hashchange', importTourFromHash);
+
 function saveTour(){
   const t = S.tour; const name = `${t.stops[0]?.city || 'Tournée'} · ${new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})} · ${t.stops.length} arrêts`;
   t.name = name; S.tours = [{...t, osrm:null}, ...S.tours.filter(x=>x.id!==t.id)].slice(0,30);
@@ -1330,6 +1403,7 @@ $$('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 setZone(S.zone);
 if(S.tour){ renderTour(false); }
 renderList(); renderTrack(); renderSaved();
+importTourFromHash();
 window.__dpef = S;
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
