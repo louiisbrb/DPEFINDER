@@ -184,7 +184,30 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .stbtns button[aria-pressed=true]::before{background:#fff}
 .hist{font:500 12px var(--mono);color:var(--mute);margin-top:6px}
 .field{position:fixed;top:56px;right:0;bottom:0;width:min(460px,100%);background:var(--bg);z-index:2100;display:none;flex-direction:column;box-shadow:-10px 0 40px #0003}
-@media(max-width:860px){.field{top:44vh;left:0;width:auto;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #0004}}
+@media(max-width:860px){
+ .field{top:auto;left:0;width:auto;max-height:56vh;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #0004}
+ .fieldon .mapwrap{position:fixed;left:0;right:0;top:calc(56px + env(safe-area-inset-top));bottom:0;height:auto;min-height:0;z-index:5}
+ .fieldon .panel{visibility:hidden}
+ .fieldon .maptools{top:10px}
+ .field .fhead{padding-top:10px}
+}
+.field.min .fbody{display:none}
+.fieldon #openField{display:none}
+.fmini{display:none;padding:10px 16px;border-bottom:1px solid var(--line);gap:10px;align-items:center}
+.field.min .fmini{display:flex}
+.fmini .ad{font-size:17px}
+.grab{border:0;background:var(--panel);border-radius:9px;min-width:44px;height:42px;font-size:16px;font-weight:700;flex:none}
+.dd{font:600 13px var(--mono);color:var(--slate)}
+.me{position:relative;width:64px;height:64px}
+.me b{position:absolute;left:23px;top:23px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 1px #0003,0 2px 6px #0005}
+.me i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -28deg,#1a73e888 0deg 56deg,transparent 56deg);display:none;transform-origin:50% 50%}
+.me.h i{display:block}
+.me u{position:absolute;inset:16px;border-radius:50%;background:#1a73e822;animation:pulse 2s infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.8);opacity:0}}
+.leaflet-tooltip.curtip{background:var(--ink);color:var(--bg);border:0;border-radius:9px;padding:6px 10px;font:600 13px var(--sans);box-shadow:0 4px 14px #0004}
+.leaflet-tooltip.curtip::before{border-top-color:var(--ink)}
+.ext{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.ext .btn{padding:9px 6px;font-size:13px}
 .pin.cur{background:var(--red);transform:scale(1.3);box-shadow:0 0 0 5px #e3120b44}
 .donebar{background:var(--ok);color:#fff;border-radius:12px;padding:12px 14px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
 .donebar .btn{background:#fff;color:var(--ok);border-color:#fff}
@@ -218,8 +241,9 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .fbody h3{font-size:24px;line-height:1.15;margin:4px 0 4px;letter-spacing:-.02em}
 .ffoot{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .ffoot .btn{min-height:54px;font-size:15px}
-.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-weight:600;font-size:14px;z-index:3000;transition:transform .25s;max-width:92vw}
-.toast.on{transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;visibility:hidden;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-weight:600;font-size:14px;z-index:3000;transition:transform .25s,opacity .25s,visibility .25s;max-width:92vw}
+.toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+@media(max-width:860px){.fieldon .toast{bottom:auto;top:calc(66px + env(safe-area-inset-top))}}
 .loading{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:800;background:var(--ink);color:var(--bg);border-radius:99px;padding:8px 16px;font:600 13px var(--mono);display:none;box-shadow:0 6px 20px #0003}
 .loading.on{display:block}
 .mapwrap{position:relative;order:1;height:100%}
@@ -441,9 +465,10 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 </aside>
 
 <section class="field" id="field" aria-label="Mode terrain">
-  <div class="fhead"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><span class="sub" id="fEta" style="margin:0"></span><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
+  <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><button class="btn sm" id="fCompass" title="Activer la boussole">Boussole</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
   <div class="fprog"><i id="fBar"></i></div>
   <div class="navbox" id="navBox" aria-live="polite"></div>
+  <div class="fmini" id="fMini"></div>
   <div class="fbody" id="fBody"></div>
   <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><button class="btn pri" id="fNav">Guider</button><button class="btn dark" id="fNext">Suiv. →</button></div>
 </section>
@@ -567,7 +592,7 @@ function geoloc(){
     }, e=>rej(new Error('Position refusée ou indisponible')), {enableHighAccuracy:true,timeout:12000,maximumAge:30000});
   });
 }
-$('#locate').onclick = () => geoloc().then(ll=>map.setView(ll,16)).catch(e=>toast(e.message));
+$('#locate').onclick = () => { if(document.body.classList.contains('fieldon') && TRK.ll){ NAV.follow = true; viewAt(TRK.ll, 18); return; } geoloc().then(ll=>map.setView(ll,16)).catch(e=>toast(e.message)); };
 
 function setMapMode(mode, txt, finish){
   S.mapMode = mode;
@@ -1201,7 +1226,8 @@ function renderTour(fit){
   L.polyline(line,{color:'#121212',weight:4,opacity:.75,dashArray:t.osrm?null:'8 7'}).addTo(tourLayer);
   L.marker(t.start.ll,{icon:L.divIcon({className:'',html:'<div class="pin start">D</div>',iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:1000}).addTo(tourLayer).bindTooltip('Départ : '+esc(t.start.label));
   const fOn = $('#field').classList.contains('on');
-  t.stops.forEach((s,i)=>{ const done=s.recs.every(r=>S.status[r.id]?.s); const cur = fOn && i===S.fieldIdx; L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div class="pin${cur?' cur':done?' done':''}">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:cur?1100:900}).addTo(tourLayer).on('click',()=>{ if($('#field').classList.contains('on')){ S.fieldIdx=i; renderField(); } else openStop(s.key); }); });
+  t.stops.forEach((s,i)=>{ const done=s.recs.every(r=>S.status[r.id]?.s); const cur = fOn && i===S.fieldIdx; const mk = L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div class="pin${cur?' cur':done?' done':''}">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:cur?1100:900}).addTo(tourLayer).on('click',()=>{ if($('#field').classList.contains('on')){ S.fieldIdx=i; renderField(); } else openStop(s.key); });
+    if(cur){ const left = s.recs.filter(r=>!S.status[r.id]?.s).length; mk.bindTooltip(`${esc(s.street)} · ${left ? left+' porte'+(left>1?'s':'')+' à faire' : 'terminé'} · ${s.recs.map(r=>esc(r.etiquette_dpe)).slice(0,8).join(' ')}`, {permanent:true, direction:'top', offset:[0,-18], className:'curtip'}).openTooltip(); } });
   syncLayers();
   if(fit) map.fitBounds(L.latLngBounds(pts),{padding:[30,30]});
   // bind
@@ -1305,7 +1331,6 @@ function drawNav(){
   if(!NAV.route) return;
   L.polyline(NAV.route.line,{color:'#ffffff',weight:9,opacity:.9}).addTo(NAV.layer);
   L.polyline(NAV.route.line,{color:'#1a73e8',weight:6,opacity:.95,dashArray:NAV.route.approx?'8 8':null}).addTo(NAV.layer);
-  if(NAV.me) L.circleMarker(NAV.me,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(NAV.layer);
 }
 function renderNav(){
   const box = $('#navBox'); if(!NAV.on){ box.classList.remove('on'); box.innerHTML=''; return; }
@@ -1321,9 +1346,74 @@ function renderNav(){
     ${NAV.me?'':'<div class="nsub">Position GPS indisponible : départ calculé depuis l\'arrêt précédent.</div>'}
     <div class="row"><button class="btn sm" id="navFollow">Recentrer</button><a class="btn sm" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a><button class="btn sm" id="navStop">Arrêter</button></div>
     <details><summary>Toutes les étapes (${r.steps.length})</summary><ol>${r.steps.map((x,k)=>`<li class="${k===NAV.step?'cur':''}">${esc(x.txt)} <span style="opacity:.75">· ${fmtKm(x.d)}</span></li>`).join('')}</ol></details>`;
-  $('#navFollow').onclick = () => { NAV.follow = true; map.setView(NAV.me || NAV.route.line[0], 18); };
+  $('#navFollow').onclick = () => { NAV.follow = true; viewAt(NAV.me || NAV.route.line[0], 18); };
   $('#navStop').onclick = stopNav;
 }
+/* ---------- position en direct, cap et cadrage ---------- */
+const TRK = {watch:null, ll:null, acc:null, head:null, compass:null, marker:null, accC:null};
+const sheetH = () => (innerWidth<=860 && $('#field').classList.contains('on')) ? $('#field').offsetHeight : 0;
+function viewAt(ll, z){ // centre ll dans la partie de carte non couverte par le panneau
+  const h = sheetH(); const zoom = z ?? map.getZoom();
+  if(!h){ map.setView(ll, zoom, {animate:true}); return; }
+  const pt = map.project(L.latLng(ll), zoom).add([0, h/2]);
+  map.setView(map.unproject(pt, zoom), zoom, {animate:true});
+}
+function fitVisible(pts){ const h = sheetH(); map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[50,60], paddingBottomRight:[50, h+40], maxZoom:18, animate:false}); }
+function meIcon(){ return L.divIcon({className:'', html:'<div class="me"><u></u><i></i><b></b></div>', iconSize:[64,64], iconAnchor:[32,32]}); }
+function drawMe(){
+  if(!TRK.ll) return;
+  if(!TRK.marker){ TRK.marker = L.marker(TRK.ll,{icon:meIcon(), interactive:false, zIndexOffset:2000}).addTo(map); TRK.accC = L.circle(TRK.ll,{radius:TRK.acc||10, stroke:false, fillColor:'#1a73e8', fillOpacity:.12, interactive:false}).addTo(map); }
+  TRK.marker.setLatLng(TRK.ll); TRK.accC.setLatLng(TRK.ll).setRadius(Math.min(TRK.acc||10, 200));
+  const el = TRK.marker.getElement()?.querySelector('.me'); if(!el) return;
+  const h = TRK.compass ?? TRK.head;
+  el.classList.toggle('h', h!=null);
+  if(h!=null) el.querySelector('i').style.transform = `rotate(${h}deg)`;
+}
+function startTrack(){
+  if(TRK.watch!=null || !navigator.geolocation || window.self!==window.top) return;
+  TRK.watch = navigator.geolocation.watchPosition(p => {
+    TRK.ll = [p.coords.latitude, p.coords.longitude]; TRK.acc = p.coords.accuracy;
+    if(p.coords.heading!=null && !isNaN(p.coords.heading) && (p.coords.speed||0) > 0.6) TRK.head = p.coords.heading;
+    drawMe(); updMini();
+    if(!TRK.framed && !NAV.on && $('#field').classList.contains('on')){ TRK.framed = true; const s = S.tour.stops[S.fieldIdx]; if(s && hav(TRK.ll, s.ll) < 2500) fitVisible([TRK.ll, s.ll]); }
+    if(NAV.on) onNavPos(TRK.ll);
+  }, () => {}, {enableHighAccuracy:true, maximumAge:2000, timeout:20000});
+}
+function stopTrack(){
+  if(TRK.watch!=null) navigator.geolocation.clearWatch(TRK.watch);
+  TRK.watch = null; TRK.framed = false;
+  if(TRK.marker){ map.removeLayer(TRK.marker); map.removeLayer(TRK.accC); TRK.marker = TRK.accC = null; }
+}
+function onOrient(e){
+  let h = null;
+  if(e.webkitCompassHeading!=null) h = e.webkitCompassHeading;
+  else if(e.absolute && e.alpha!=null) h = (360 - e.alpha) % 360;
+  if(h==null) return;
+  const so = (screen.orientation && screen.orientation.angle) || 0;
+  TRK.compass = (h + so) % 360;
+  if(!onOrient.t){ onOrient.t = requestAnimationFrame(()=>{ onOrient.t = 0; drawMe(); }); }
+}
+async function enableCompass(){
+  try{
+    if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const r = await DeviceOrientationEvent.requestPermission(); if(r!=='granted'){ toast('Boussole refusée'); return; }
+    }
+    if(!window.DeviceOrientationEvent){ toast('Boussole indisponible sur cet appareil'); return; }
+    addEventListener('deviceorientationabsolute', onOrient); addEventListener('deviceorientation', onOrient);
+    $('#fCompass').classList.add('on'); toast('Boussole activée : le cône bleu montre où vous regardez', 2600);
+    setTimeout(()=>{ if(TRK.compass==null) toast('Aucune donnée de boussole reçue sur cet appareil'); }, 3000);
+  }catch(e){ toast('Boussole indisponible ici'); }
+}
+function setMin(on){ $('#field').classList.toggle('min', on); $('#fMin').textContent = on ? '▴' : '▾'; updMini(); }
+function updMini(){
+  const t = S.tour; if(!t || !$('#field').classList.contains('on')) return;
+  const s = t.stops[S.fieldIdx]; if(!s) return;
+  const d = TRK.ll ? hav(TRK.ll, s.ll) : null;
+  const left = s.recs.filter(r=>!S.status[r.id]?.s).length;
+  $('#fMini').innerHTML = `<div style="flex:1;min-width:0"><div class="ad">${esc(s.street)}</div><div class="sub">${left}/${s.n} porte${s.n>1?'s':''} à faire${d!=null?` · <span class="dd">à ${fmtKm(d)}</span>`:''}</div></div><div class="minis" style="margin:0;flex:none">${s.recs.slice(0,6).map(r=>`<span class="mini${DARKTXT.has(r.etiquette_dpe)?' dk':''}" style="background:${LCOL[r.etiquette_dpe]||'#999'}">${esc(r.etiquette_dpe)}</span>`).join('')}</div>`;
+  const de = $('#fDist'); if(de) de.textContent = d!=null ? `à ${fmtKm(d)} de vous` : '';
+}
+
 async function startNav(i){
   const t = S.tour, s = t.stops[i];
   stopNav(true);
@@ -1331,15 +1421,14 @@ async function startNav(i){
   $('#fNav').textContent = 'Arrêter le guidage';
   renderNav();
   let from = null;
-  try{ from = await geoOnce(); NAV.me = from; }catch(e){ from = i>0 ? t.stops[i-1].ll : t.start.ll; }
+  if(TRK.ll){ from = TRK.ll; NAV.me = from; } else { try{ from = await geoOnce(); NAV.me = from; }catch(e){ from = i>0 ? t.stops[i-1].ll : t.start.ll; } }
+  if(innerWidth<=860) setMin(true);
   if(!NAV.on || NAV.idx!==i) return;
   NAV.route = await routeTo(from, s.ll, t.travel);
   if(!NAV.on || NAV.idx!==i) return;
+  if(NAV.me){ const R=NAV.route; while(NAV.step < R.steps.length-1 && hav(NAV.me, R.steps[NAV.step].at) < 18) NAV.step++; }
   drawNav(); renderNav();
-  map.fitBounds(L.latLngBounds(NAV.route.line), {padding:[60,70]});
-  if(NAV.me && navigator.geolocation){
-    NAV.watch = navigator.geolocation.watchPosition(p => onNavPos([p.coords.latitude, p.coords.longitude]), ()=>{}, {enableHighAccuracy:true, maximumAge:3000, timeout:20000});
-  }
+  fitVisible(NAV.me ? [...NAV.route.line, NAV.me] : NAV.route.line);
 }
 async function onNavPos(ll){
   if(!NAV.on || !NAV.route) return;
@@ -1352,7 +1441,7 @@ async function onNavPos(ll){
   const n = nearestOnLine(ll, R2.line);
   for(let k=NAV.step+1;k<R2.steps.length;k++){ const m = nearestOnLine(R2.steps[k].at, R2.line); if(m.along <= n.along + 5) NAV.step = k; else break; }
   drawNav(); renderNav();
-  if(NAV.follow) map.setView(ll, Math.max(map.getZoom(),17), {animate:true});
+  if(NAV.follow) viewAt(ll, Math.max(map.getZoom(),17));
 }
 function stopNav(silent){
   if(NAV.watch!=null && navigator.geolocation) navigator.geolocation.clearWatch(NAV.watch);
@@ -1437,8 +1526,10 @@ function renderSaved(){
    Mode terrain
    ========================================================= */
 function firstTodo(){ const t=S.tour; if(!t) return 0; const i = t.stops.findIndex(s=>s.recs.some(r=>!S.status[r.id]?.s)); return i<0?0:i; }
-function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860) scrollTo({top:0}); syncLayers(); renderField(); setTimeout(()=>map.invalidateSize(),50); }
-function closeField(){ stopNav(); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); }
+function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860){ scrollTo({top:0}); } setMin(false); syncLayers(); startTrack(); setTimeout(()=>{ map.invalidateSize(); renderField(); requestAnimationFrame(()=>{ const s=S.tour.stops[S.fieldIdx]; if(TRK.ll && hav(TRK.ll,s.ll)<2500) fitVisible([TRK.ll,s.ll]); else viewAt(s.ll,17); }); },80); }
+$('#fMin').onclick = () => { setMin(!$('#field').classList.contains('min')); setTimeout(()=>{ const s=S.tour.stops[S.fieldIdx]; if(!NAV.on && s) viewAt(s.ll); }, 30); };
+$('#fCompass').onclick = enableCompass;
+function closeField(){ stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
 $('#openField').onclick = () => openField(firstTodo());
 $('#fClose').onclick = closeField;
 $('#fPrev').onclick = () => { if(S.fieldIdx>0){ S.fieldIdx--; renderField(); $('#fBody').scrollTop=0; } };
@@ -1465,13 +1556,14 @@ function renderField(){
   $('#fNav').onclick = () => NAV.on ? stopNav() : startNav(i);
   const next = t.stops[i+1];
   const allDone = s.recs.every(r=>S.status[r.id]?.s);
-  if(!NAV.on) map.setView(s.ll, Math.max(map.getZoom(),17), {animate:true});
+  if(!NAV.on){ if(TRK.ll && hav(TRK.ll, s.ll) < 2500) fitVisible([TRK.ll, s.ll]); else viewAt(s.ll, Math.max(map.getZoom(),17)); }
   renderTour(false);
   $('#fNext').textContent = i===t.stops.length-1 ? 'Bilan →' : 'Suiv. →';
   $('#fBody').innerHTML = `${allDone?`<div class="donebar"><span>Adresse terminée</span><button class="btn sm" id="fGo">${next?'Arrêt suivant →':'Voir le bilan →'}</button></div>`:''}
     <div class="sub">${esc(s.city)}</div><h3>${esc(s.street)}</h3>
     <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} avec DPE · le plus récent ${esc(relD(s.last))}</div>
-    <div class="ext"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Ouvrir dans Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="${gmapsUrl(s.ll,t.travel)}">Google Maps ↗</a></div>
+    <div class="dd" id="fDist" style="margin:-6px 0 10px"></div>
+    <div class="ext"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="${gmapsUrl(s.ll,t.travel)}">Google Maps ↗</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Façade ↗</a></div>
     ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button><button class="btn" data-all="inaccessible">Immeuble inaccessible</button></div>`:''}
     ${s.recs.map(r=>logementHtml(r,true)).join('')}
     ${next?`<p class="hint">Ensuite : ${esc(next.street)} · ${fmtKm(tt.legs[i+1].legD)} · ${fmtDur(tt.legs[i+1].legT)}</p>`:'<p class="hint">Dernier arrêt. Bonne fin de tournée !</p>'}`;
@@ -1479,6 +1571,7 @@ function renderField(){
   bindLogements($('#fBody'), refresh);
   $$('#fBody [data-all]').forEach(b=>b.onclick=()=>{ s.recs.forEach(r=>{ if(!S.status[r.id]?.s) setStatus(r.id, b.dataset.all, true); }); saveStatus(); renderMarkers(); renderList(); renderTrack(); refresh(); toast('Toutes les portes restantes : '+ST[b.dataset.all].l); });
   const g = $('#fGo'); if(g) g.onclick = () => $('#fNext').click();
+  updMini();
 }
 
 /* =========================================================
@@ -1525,7 +1618,7 @@ if(S.tour){ renderTour(false); }
 renderList(); renderTrack(); renderSaved();
 importTourFromHash();
 window.__dpef = S;
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}); window.__map = map;
 }
 </script>
 </body>
