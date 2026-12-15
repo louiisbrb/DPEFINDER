@@ -2,7 +2,7 @@
 
 Carte des DPE récents (données ouvertes ADEME) et création de tournées de prospection en porte-à-porte.
 
-**Ouvrir l'application : https://louiisbrb.github.io/dpefinder/**
+**Ouvrir l'application : https://louiisbrb.github.io/DPEFINDER/**
 
 - Zone : rayon autour d'une adresse ou de votre position, polygone dessiné, commune / code postal, ou vue de la carte.
 - Filtres : dates précises, étiquettes DPE A à G, GES, type de logement, surface, année, chauffage.
