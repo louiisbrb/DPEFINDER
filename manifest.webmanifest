@@ -1,6 +1,6 @@
 {
-  "name": "DPEFINDER · tournées de prospection",
-  "short_name": "DPEFINDER",
+  "name": "FINDPE · tournées de prospection",
+  "short_name": "FINDPE",
   "description": "Carte des DPE récents (ADEME), filtres et tournées de porte-à-porte.",
   "start_url": "./",
   "scope": "./",
