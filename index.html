@@ -70,7 +70,7 @@ h2 span{font:500 12px var(--mono);color:var(--mute)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);font-weight:500}
-input[type=text],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font-size:16px}
+input[type=text],input[type=tel],input[type=email],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font-size:16px}
 textarea{min-height:80px;resize:vertical}
 input[type=range]{width:100%;accent-color:var(--red);height:32px}
 .btn{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 13px;font-weight:600;font-size:14px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink);white-space:nowrap}
@@ -158,7 +158,7 @@ details.more[open] summary::after{content:'–'}
 .saved{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
 
 /* ---------- tracking ---------- */
-.stgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stbox{border-radius:10px;padding:10px 12px;background:var(--soft);border-left:4px solid var(--c)}
 .stbox b{font:600 22px var(--mono);display:block}
 .stbox span{font-size:12.5px;color:var(--mute)}
@@ -178,7 +178,8 @@ details.more[open] summary::after{content:'–'}
 dl.kv{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:13.5px}
 dl.kv dt{color:var(--mute)}
 dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
-.stbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.stbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.stbtns button{justify-content:center;text-align:center;line-height:1.15}
 .stbtns button{border:1px solid var(--line);background:var(--bg);border-radius:9px;min-height:46px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;padding:0 10px}
 .stbtns button::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 .stbtns button[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
@@ -263,6 +264,20 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
 .qr{background:#fff;border-radius:12px;padding:12px;margin:14px auto;width:min(300px,100%)}
 .qr svg{width:100%;height:auto;display:block}
 .fieldon .modebadge,.fieldon .legend{display:none}
+.cbox{text-align:left;display:flex;flex-direction:column;gap:12px;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.chead{display:flex;gap:12px;align-items:center}
+.chead h3{margin:0}
+.chead .sub{margin:0}
+.cok{width:40px;height:40px;border-radius:12px;background:var(--ok);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none}
+.cact{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:4px}
+.cact .btn{min-height:50px;font-size:16px}
+.cdpe summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--slate)}
+@media(max-width:860px){#contactModal{align-items:flex-end;padding:0}#contactModal .mbox{border-radius:20px 20px 0 0;width:100%;max-height:94vh}}
+.cline{background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13.5px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.cline b{font-weight:650}
+.cline a{font-weight:600;text-decoration:none}
+.cacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cacts a{min-height:38px;font-size:13.5px}
 .recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .field.on{display:flex}
 .fhead{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
@@ -360,7 +375,7 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
       <button role="tab" data-tab="search" aria-selected="true">Recherche</button>
       <button role="tab" data-tab="list" aria-selected="false">Résultats<small id="cntTab">0</small></button>
       <button role="tab" data-tab="tour" aria-selected="false">Tournée<small id="cntTour">–</small></button>
-      <button role="tab" data-tab="track" aria-selected="false">Suivi<small id="cntTrack">0</small></button>
+      <button role="tab" data-tab="track" aria-selected="false">Registre<small id="cntTrack">0</small></button>
     </nav>
 
     <!-- ================= RECHERCHE ================= -->
@@ -500,7 +515,7 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
         <button data-p="near" aria-pressed="false">Proches</button>
       </div>
       <label class="check" style="margin-top:8px"><input type="checkbox" id="loop"> Revenir au point de départ</label>
-      <label class="check"><input type="checkbox" id="skipDone" checked> Ignorer les portes déjà traitées (sauf « À rappeler »)</label>
+      <label class="check"><input type="checkbox" id="skipDone" checked> Ignorer les portes déjà traitées (les absents sont reproposés)</label>
       <label class="check"><input type="checkbox" id="onlyTour"> Sur la carte, n'afficher que la tournée</label>
       </details>
 
@@ -514,13 +529,13 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
     <!-- ================= SUIVI ================= -->
     <section class="view" id="v-track">
       <div id="trackStats"></div>
-      <h2>Historique des portes</h2>
-      <div class="tools"><input type="search" id="tq" placeholder="Rechercher une adresse, une note…"><select id="tst" class="btn" aria-label="Statut"></select></div>
+      <h2>Registre des portes</h2>
+      <div class="tools"><input type="search" id="tq" placeholder="Nom, téléphone, adresse, note…"><select id="tst" class="btn" aria-label="Statut"></select></div>
       <div class="list" id="trackList"></div>
       <h2 style="margin-top:24px">Sauvegarde</h2>
       <p class="hint">Les statuts et notes sont enregistrés dans ce navigateur. Exportez-les régulièrement pour les garder ou les passer sur un autre appareil.</p>
       <div class="exports">
-        <button class="btn" id="expTrackCsv">Export CSV</button>
+        <button class="btn" id="expTrackCsv">Export registre (CSV)</button>
         <button class="btn" id="expJson">Sauvegarde .json</button>
         <label class="btn" for="impJson">Importer .json<input type="file" id="impJson" accept=".json,application/json" hidden></label>
         <button class="btn" id="wipe">Tout effacer</button>
@@ -544,6 +559,16 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
   <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><button class="btn pri" id="fNav">Guider</button><button class="btn dark" id="fNext">Suiv. →</button></div>
 </section>
 
+<div class="modal" id="contactModal" role="dialog" aria-label="Coordonnées du contact intéressé"><div class="mbox cbox">
+  <div class="chead"><span class="cok">✓</span><div><h3>Intéressé</h3><p class="sub" id="cAddr"></p></div></div>
+  <label class="fld">Nom<input type="text" id="cNom" autocomplete="name" placeholder="Ex : M. et Mme Martin"></label>
+  <label class="fld">Téléphone<input type="tel" id="cTel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78"></label>
+  <label class="fld">E-mail<input type="email" id="cMail" inputmode="email" autocomplete="email" placeholder="facultatif"></label>
+  <div class="fld">Suite à donner<div class="chips" id="cSuite"></div></div>
+  <label class="fld">Note<textarea id="cNote" placeholder="Projet, disponibilités, remarques…"></textarea></label>
+  <details class="cdpe"><summary>Infos remplies automatiquement</summary><dl class="kv" id="cInfo"></dl></details>
+  <div class="cact"><button class="btn" id="cLater">Plus tard</button><button class="btn pri" id="cSave">Enregistrer</button></div>
+</div></div>
 <div class="modal" id="phoneModal" role="dialog" aria-label="Envoyer la tournée sur le téléphone"><div class="mbox">
   <h3>Scanner avec ton téléphone</h3><p class="sub" id="pmSub"></p>
   <div class="qr" id="pmQr">Préparation…</div>
@@ -948,7 +973,7 @@ function applyClient(){
   if(yMax) rows = rows.filter(r=>r.annee_construction && r.annee_construction<=yMax);
   if(en) rows = rows.filter(r=>String(r.type_energie_principale_chauffage||'').includes(en));
   if(precise) rows = rows.filter(r=>/(à l.adresse|housenumber)/i.test(r.statut_geocodage||'') && (r.score_ban==null || r.score_ban>=0.5) && r.numero_voie_ban);
-  if(hide) rows = rows.filter(r=>{ const s=S.status[r.id]; return !s || s.s==='rappel'; });
+  if(hide) rows = rows.filter(r=>{ const s=S.status[r.id]; return !s || !s.s || s.s==='absent' || s.s==='rappel'; });
   S.filtered = rows;
   S.byId = new Map(rows.map(r=>[r.id,r]));
   const g = new Map();
@@ -1066,7 +1091,8 @@ const cap = s => s ? s.charAt(0).toUpperCase()+s.slice(1) : '';
 /* =========================================================
    Fiche détaillée (drawer)
    ========================================================= */
-const PRIM = ['absent','interesse','rappel','refus'], SEC = ['rdv','toque','inaccessible'];
+const PRIM = ['absent','interesse','refus'], SEC = [];
+const MAIN = ['absent','interesse','refus'];
 function statusButtons(id){
   const cur = S.status[id]?.s;
   const b = k => `<button data-s="${k}" style="--c:${ST[k].c}" aria-pressed="${cur===k}">${ST[k].l}</button>`;
@@ -1089,7 +1115,8 @@ function logementHtml(r, full, compact){
   return `<div class="logement" data-id="${esc(r.id)}">
     <div class="lhead">${labBadge(r.etiquette_dpe)}<div style="flex:1"><div class="ad">${esc(r.complement_adresse_logement || cap(r.type_batiment) || 'Logement')}</div><div class="sub">DPE du ${esc(fmtD(r.date_etablissement_dpe))} · ${gesMini(r.etiquette_ges)}</div></div></div>
     ${statusButtons(r.id)}
-    <div class="lfoot"><button class="lnk" data-more>${SEC.includes(st.s)?'Autres statuts ▴':'Autres statuts ▾'}</button>${st.note?'':'<button class="lnk" data-addnote>+ Note</button>'}</div>
+    ${st.s==='interesse' ? contactLine(r.id) : ''}
+    <div class="lfoot">${st.s==='interesse'?`<button class="lnk" data-contact="${esc(r.id)}">${st.ct?'Modifier les coordonnées':'+ Coordonnées'}</button>`:''}${st.note?'':'<button class="lnk" data-addnote>+ Note</button>'}</div>
     <label class="fld lnote" style="margin-top:8px"${st.note?'':' hidden'}>Note<textarea data-note="${esc(r.id)}" placeholder="Ex : M. Martin, rappeler samedi, intéressé par une estimation">${esc(st.note||'')}</textarea></label>
     ${!compact&&st.h&&st.h.length?`<div class="hist">${st.h.slice(-4).map(h=>`${new Date(h.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ST[h.s]?.l||h.s)}`).join('<br>')}</div>`:''}
     ${full?`<details style="margin-top:8px"><summary>Infos du DPE ▾</summary><dl class="kv">${kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
@@ -1099,9 +1126,10 @@ function logementHtml(r, full, compact){
 function bindLogements(root, after){
   root.querySelectorAll('.logement').forEach(lg=>{
     const m = lg.querySelector('[data-more]'); if(m) m.onclick = () => { const x = lg.querySelector('.stmore'); x.classList.toggle('on'); m.textContent = x.classList.contains('on') ? 'Autres statuts ▴' : 'Autres statuts ▾'; };
+    const ct = lg.querySelector('[data-contact]'); if(ct) ct.onclick = () => openContact(ct.dataset.contact, after);
     const a = lg.querySelector('[data-addnote]'); if(a) a.onclick = () => { const l = lg.querySelector('.lnote'); l.hidden = false; a.remove(); l.querySelector('textarea').focus(); };
   });
-  root.querySelectorAll('.stbtns').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button[data-s]'); if(!b) return; setStatus(g.dataset.id, b.dataset.s); g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', S.status[g.dataset.id]?.s===x.dataset.s)); after&&after(); });
+  root.querySelectorAll('.stbtns').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button[data-s]'); if(!b) return; setStatus(g.dataset.id, b.dataset.s); g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', S.status[g.dataset.id]?.s===x.dataset.s)); after&&after(); if(S.status[g.dataset.id]?.s==='interesse' && b.dataset.s==='interesse') openContact(g.dataset.id, after); });
   root.querySelectorAll('textarea[data-note]').forEach(t=>t.oninput=()=>{ const id=t.dataset.note; const s=S.status[id]||{s:null,h:[]}; s.note=t.value; s.u=Date.now(); const r=S.byId.get(id)||findRecord(id); if(r){ s.a=r.adresse_ban||r.adresse_brut; s.c=r.complement_adresse_logement||''; s.l=r.etiquette_dpe; s.d=r.date_etablissement_dpe; s.ll=r.ll; } S.status[id]=s; if(!s.s && !s.note) delete S.status[id]; clearTimeout(t._t); t._t=setTimeout(()=>{ saveStatus(); renderTrack(); },400); });
 }
 function setStatus(id, s, batch){
@@ -1114,6 +1142,44 @@ function setStatus(id, s, batch){
   if(batch) return;
   saveStatus(); renderMarkers(); renderList(); renderTrack(); if(S.tour && !$('#field').classList.contains('on')) renderTour(false);
   if(cur.s) toast(`${ST[s].l} · enregistré`, 1400);
+}
+const SUITES = [['rappeler','À rappeler'],['message','Envoyer un message'],['devis','Envoyer une offre / devis'],['rdv','RDV pris']];
+const telHref = t => 'tel:' + String(t||'').replace(/[^\d+]/g,'');
+function contactLine(id){
+  const c = S.status[id]?.ct; if(!c || !(c.nom||c.tel||c.mail)) return '';
+  return `<div class="cline">${c.nom?`<b>${esc(c.nom)}</b>`:''}${c.tel?`<a href="${telHref(c.tel)}">${esc(c.tel)}</a>`:''}${c.mail?`<a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a>`:''}${c.suite?`<span class="st" style="--c:var(--ok);margin:0">${esc((SUITES.find(x=>x[0]===c.suite)||[,''])[1])}</span>`:''}</div>`;
+}
+function recInfo(r){
+  return [['Adresse', [r.adresse_ban||r.adresse_brut, r.complement_adresse_logement].filter(Boolean).join(' · ')], ['DPE', `${r.etiquette_dpe||'?'}${r.etiquette_ges?' (GES '+r.etiquette_ges+')':''} · ${fmtD(r.date_etablissement_dpe)}`], ['N° DPE', r.numero_dpe],
+    ['Logement', [cap(r.type_batiment), r.surface_habitable_logement?fmtN(r.surface_habitable_logement)+' m²':null, r.annee_construction||r.periode_construction].filter(Boolean).join(' · ')],
+    ['Chauffage', r.type_energie_principale_chauffage], ['Facture estimée', r.cout_total_5_usages!=null?fmtN(r.cout_total_5_usages)+' €/an':null]].filter(([,v])=>v);
+}
+function openContact(id, done){
+  const r = S.byId.get(id) || findRecord(id); const st = S.status[id]; if(!st) return done && done();
+  const c = st.ct || {};
+  $('#cAddr').textContent = [r ? (r.adresse_ban||r.adresse_brut) : st.a, r?.complement_adresse_logement || st.c].filter(Boolean).join(' · ');
+  $('#cNom').value = c.nom||''; $('#cTel').value = c.tel||''; $('#cMail').value = c.mail||''; $('#cNote').value = st.note||'';
+  let suite = c.suite || 'rappeler';
+  const drawS = () => { $('#cSuite').innerHTML = SUITES.map(([k,l])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${k===suite}">${l}</button>`).join(''); $$('#cSuite .chip').forEach(b=>b.onclick=()=>{ suite=b.dataset.k; drawS(); }); };
+  drawS();
+  $('#cInfo').innerHTML = r ? recInfo(r).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') : '';
+  const m = $('#contactModal'); m.classList.add('on');
+  setTimeout(()=>{ if(!c.tel) $('#cNom').focus(); }, 250);
+  const finish = save => {
+    if(save){
+      const x = S.status[id]; if(x){
+        x.ct = {nom:$('#cNom').value.trim(), tel:$('#cTel').value.trim(), mail:$('#cMail').value.trim(), suite, t:Date.now()};
+        x.note = $('#cNote').value.trim(); x.u = Date.now();
+        if(r){ x.info = Object.fromEntries(recInfo(r)); }
+        saveStatus(); renderTrack(); toast('Contact enregistré dans le Registre', 1800);
+      }
+    }
+    m.classList.remove('on'); $('#cSave').onclick = $('#cLater').onclick = null;
+    if($('#field').classList.contains('on') && !done) renderField();
+    done && done();
+  };
+  $('#cSave').onclick = () => finish(true);
+  $('#cLater').onclick = () => finish(false);
 }
 function findRecord(id){ if(S.tour) for(const s of S.tour.stops) for(const r of s.recs) if(r.id===id) return r; return null; }
 function openStop(key, focusId){
@@ -1220,8 +1286,8 @@ function buildTour(){
   S.cap = Math.max(per, +$('#cap').value || 20);
   if(!$('#startTime').dataset.touched){ const d=new Date(); d.setMinutes(Math.ceil(d.getMinutes()/5)*5); $('#startTime').value = pad(d.getHours()%24)+':'+pad(d.getMinutes()%60); }
   const st = getStart(); const start = st.ll;
-  let cands = S.stops.filter(s=> !skip || s.recs.some(r=>{ const x=S.status[r.id]; return !x || !x.s || x.s==='rappel'; }));
-  if(skip) cands = cands.map(s=>{ const recs = s.recs.filter(r=>{ const x=S.status[r.id]; return !x || !x.s || x.s==='rappel'; }); return recs.length===s.recs.length ? s : {...s, recs, n:recs.length}; });
+  let cands = S.stops.filter(s=> !skip || s.recs.some(r=>{ const x=S.status[r.id]; return !x || !x.s || x.s==='absent' || x.s==='rappel'; }));
+  if(skip) cands = cands.map(s=>{ const recs = s.recs.filter(r=>{ const x=S.status[r.id]; return !x || !x.s || x.s==='absent' || x.s==='rappel'; }); return recs.length===s.recs.length ? s : {...s, recs, n:recs.length}; });
   const pinned = new Set((S.pins||[]));
   cands = cands.map(s=>({s, d:hav(start,s.ll)})).sort((a,b)=>a.d-b.d).slice(0,600).map(x=>x.s);
   const score = new Map(cands.map(s=>[s.key, stopScore(s,start)]));
@@ -1575,7 +1641,7 @@ $('#fMini').onclick = e => { if(e.target.closest('#fDot')) return; setMin(false)
 /* bouton rouge : maintenir, glisser vers un statut, relâcher -> porte suivante / arrêt suivant */
 {
   const dot = $('#fDot'), rad = $('#radial');
-  const OPTS = [['absent'],['interesse'],['rappel'],['refus'],['_all','Tous absents','#5f6b78','≡']];
+  const OPTS = [['absent'],['interesse'],['refus'],['_all','Tous absents','#5f6b78','≡']];
   const GLYPH = {absent:'–', interesse:'✓', rappel:'↺', refus:'✕'};
   let st = null;
   const curDoor = () => { const s = S.tour?.stops[S.fieldIdx]; return s ? {s, r: s.recs.find(r=>!S.status[r.id]?.s)} : {}; };
@@ -1635,6 +1701,11 @@ function quickStatus(k){
   if(k==='_all'){ todo.forEach(r=>setStatus(r.id,'absent',true)); }
   else setStatus(todo[0].id, k, true);
   saveStatus(); renderMarkers(); renderList(); renderTrack();
+  if(k==='interesse'){ openContact(todo[0].id, () => advanceAfter(k)); return; }
+  advanceAfter(k);
+}
+function advanceAfter(k){
+  const t = S.tour, i = S.fieldIdx, s = t.stops[i]; if(!s) return;
   const left = s.recs.filter(r=>!S.status[r.id]?.s).length;
   if(left){ toast(`${k==='_all'?'Tous absents':ST[k].l} ✓ · porte suivante (${left} restante${left>1?'s':''})`, 1800); renderField(); return; }
   if(i < t.stops.length-1){
@@ -1791,10 +1862,10 @@ function renderRecap(){
   const t = S.tour; const all = t.stops.flatMap(s=>s.recs); const cnt = {}; all.forEach(r=>{ const k=S.status[r.id]?.s||'_'; cnt[k]=(cnt[k]||0)+1; });
   $('#fPos').textContent = 'Bilan de la tournée'; $('#fEta').textContent = `${all.length-(cnt._||0)}/${all.length} portes faites`;
   $('#fBody').innerHTML = `<h3>Tournée terminée</h3><p class="sub">${t.stops.length} arrêts · ${all.length} logements</p>
-    <div class="recap">${Object.entries(ST).map(([k,v])=>`<div class="stbox" style="--c:${v.c}"><b>${cnt[k]||0}</b><span>${v.l}</span></div>`).join('')}<div class="stbox" style="--c:#bbb"><b>${cnt._||0}</b><span>Non faites</span></div></div>
+    <div class="recap">${Object.entries(ST).filter(([k])=>MAIN.includes(k)||cnt[k]).map(([k,v])=>`<div class="stbox" style="--c:${v.c}"><b>${cnt[k]||0}</b><span>${v.l}</span></div>`).join('')}<div class="stbox" style="--c:#bbb"><b>${cnt._||0}</b><span>Non faites</span></div></div>
     ${(cnt._||0)?'<button class="btn dark big" id="fBack" style="margin-top:4px">Aller à la première porte non faite</button>':''}
     <button class="btn big" id="fCsv" style="margin-top:8px">Exporter le bilan (CSV)</button>
-    <p class="hint">Les portes « À rappeler » et non faites seront reproposées dans la prochaine tournée.</p>`;
+    <p class="hint">Les absents et les portes non faites seront reproposés dans la prochaine tournée. Les intéressés sont dans le Registre.</p>`;
   const b = $('#fBack'); if(b) b.onclick = () => { S.fieldIdx = firstTodo(); renderField(); };
   $('#fCsv').onclick = () => exportTourCsv(t);
 }
@@ -1817,7 +1888,7 @@ function renderField(){
     <div class="sub">${esc(s.city)}</div><h3>${esc(s.street)}</h3>
     <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} · DPE ${esc(relD(s.last))} · <span class="dd" id="fDist"></span></div>
     ${S.arrived===i && !allDone?'':`<div class="ext two"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Ouvrir dans Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Voir la façade ↗</a></div>`}
-    ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button><button class="btn" data-all="inaccessible">Immeuble inaccessible</button></div>`:''}
+    ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button></div>`:''}
     ${s.recs.map(r=>logementHtml(r,true,true)).join('')}
     ${next?`<p class="hint">Ensuite : ${esc(next.street)} · ${fmtKm(tt.legs[i+1].legD)} · ${fmtDur(tt.legs[i+1].legT)}</p>`:'<p class="hint">Dernier arrêt. Bonne fin de tournée !</p>'}`;
   const refresh = () => { const sc = $('#fBody').scrollTop; renderField(); $('#fBody').scrollTop = sc; };
@@ -1830,25 +1901,34 @@ function renderField(){
 /* =========================================================
    Suivi
    ========================================================= */
-$('#tst').innerHTML = `<option value="">Tous statuts</option>` + Object.entries(ST).map(([k,v])=>`<option value="${k}">${v.l}</option>`).join('') + `<option value="_note">Avec notes</option>`;
+$('#tst').innerHTML = `<option value="">Tous</option><option value="interesse">Intéressés</option><option value="_ct">Avec coordonnées</option><option value="refus">Pas intéressés</option><option value="absent">Absents</option><option value="_note">Avec notes</option>`;
 $('#tq').oninput = renderTrack; $('#tst').onchange = renderTrack;
 function renderTrack(){
   const all = Object.entries(S.status);
   const cnt = Object.fromEntries(Object.keys(ST).map(k=>[k,0])); all.forEach(([,v])=>{ if(cnt[v.s]!=null) cnt[v.s]++; });
+  const withCt = all.filter(([,v])=>v.ct && (v.ct.tel||v.ct.mail)).length;
   const todayStr = iso(today()); const todayN = all.filter(([,v])=>v.h && v.h.some(h=>iso(new Date(h.t))===todayStr)).length;
-  $('#trackStats').innerHTML = `<div class="kpis"><div class="kpi"><b>${all.length}</b><span>portes suivies</span></div><div class="kpi"><b>${todayN}</b><span>aujourd'hui</span></div><div class="kpi"><b>${all.length?Math.round((cnt.interesse+cnt.rdv)/all.length*100):0}%</b><span>intéressés + RDV</span></div></div>
-    <div class="stgrid">${Object.entries(ST).map(([k,v])=>`<div class="stbox" style="--c:${v.c}"><b>${cnt[k]}</b><span>${v.l}</span></div>`).join('')}</div>`;
+  const done = cnt.absent + cnt.interesse + cnt.refus;
+  $('#trackStats').innerHTML = `<div class="kpis"><div class="kpi"><b>${done}</b><span>portes faites</span></div><div class="kpi"><b>${todayN}</b><span>aujourd'hui</span></div><div class="kpi"><b>${done?Math.round(cnt.interesse/Math.max(1,cnt.interesse+cnt.refus)*100):0}%</b><span>intéressés / réponses</span></div></div>
+    <div class="stgrid"><div class="stbox" style="--c:${ST.interesse.c}"><b>${cnt.interesse}</b><span>Intéressés · ${withCt} avec coordonnées</span></div><div class="stbox" style="--c:${ST.refus.c}"><b>${cnt.refus}</b><span>Pas intéressés</span></div><div class="stbox" style="--c:${ST.absent.c}"><b>${cnt.absent}</b><span>Absents</span></div></div>`;
   const q = $('#tq').value.trim().toLowerCase(), f = $('#tst').value;
-  let rows = all.filter(([,v])=> (!f || (f==='_note' ? v.note : v.s===f)) && (!q || [v.a,v.c,v.note].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b[1].u||0)-(a[1].u||0));
-  $('#trackList').innerHTML = rows.length ? rows.slice(0,300).map(([id,v])=>`<div class="item" data-id="${esc(id)}">${labBadge(v.l)}<div><div class="ad">${esc(v.a||id)}</div><div class="sub">${esc(v.c||'')}</div>${v.s?`<span class="st" style="--c:${ST[v.s]?.c}">${esc(ST[v.s]?.l)}</span>`:''}${v.note?`<div class="sub" style="margin-top:6px;color:var(--ink)">« ${esc(v.note)} »</div>`:''}</div><div class="date">${v.u?esc(new Date(v.u).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})):''}<small>DPE ${esc(v.d?fmtD(v.d):'')}</small></div></div>`).join('')
-    : `<div class="empty"><b>Rien pour l'instant</b>Les statuts posés sur les portes (absent, intéressé, à rappeler…) apparaîtront ici, avec vos notes.</div>`;
-  $$('#trackList .item').forEach(el=>el.onclick=()=>{ const v=S.status[el.dataset.id]; if(v?.ll) map.setView(v.ll,18); const r=S.byId.get(el.dataset.id); if(r) openStop(stopKey(r), r.id); else toast('DPE hors de la recherche actuelle : position affichée sur la carte'); });
+  let rows = all.filter(([,v])=> (!f || (f==='_note' ? v.note : f==='_ct' ? (v.ct && (v.ct.tel||v.ct.mail)) : v.s===f)) && (!q || [v.a,v.c,v.note,v.ct?.nom,v.ct?.tel,v.ct?.mail].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=> ((b[1].s==='interesse')-(a[1].s==='interesse')) || (b[1].u||0)-(a[1].u||0));
+  $('#trackList').innerHTML = rows.length ? rows.slice(0,400).map(([id,v])=>{ const c = v.ct||{};
+    return `<div class="item" data-id="${esc(id)}">${labBadge(v.l)}<div><div class="ad">${esc(c.nom || v.a || id)}</div><div class="sub">${esc(c.nom ? v.a : '')}${v.c?(c.nom?' · ':'')+esc(v.c):''}</div>
+      ${v.s?`<span class="st" style="--c:${ST[v.s]?.c}">${esc(ST[v.s]?.l)}</span>`:''}${c.suite?` <span class="st" style="--c:var(--slate)">${esc((SUITES.find(x=>x[0]===c.suite)||[,''])[1])}</span>`:''}
+      ${v.note?`<div class="sub" style="margin-top:6px;color:var(--ink)">« ${esc(v.note)} »</div>`:''}
+      ${(c.tel||c.mail)?`<div class="cacts">${c.tel?`<a class="btn sm dark" href="${telHref(c.tel)}">Appeler ${esc(c.tel)}</a><a class="btn sm" href="sms:${esc(String(c.tel).replace(/[^\d+]/g,''))}">SMS</a>`:''}${c.mail?`<a class="btn sm" href="mailto:${esc(c.mail)}">E-mail</a>`:''}</div>`:''}
+      ${v.s==='interesse'?`<button class="lnk" data-ct="${esc(id)}">${(c.tel||c.mail||c.nom)?'Modifier les coordonnées':'+ Ajouter les coordonnées'}</button>`:''}
+    </div><div class="date">${v.u?esc(new Date(v.u).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})):''}<small>DPE ${esc(v.d?fmtD(v.d):'')}</small></div></div>`; }).join('')
+    : `<div class="empty"><b>Rien pour l'instant</b>Les portes notées (absent, intéressé, pas intéressé) apparaîtront ici. Les intéressés en premier, avec leurs coordonnées.</div>`;
+  $$('#trackList .item').forEach(el=>el.onclick=e=>{ if(e.target.closest('a')) return; const ctb = e.target.closest('[data-ct]'); if(ctb){ openContact(ctb.dataset.ct, ()=>renderTrack()); return; } const v=S.status[el.dataset.id]; if(v?.ll) map.setView(v.ll,18); const r=S.byId.get(el.dataset.id); if(r) openStop(stopKey(r), r.id); else toast('DPE hors de la recherche actuelle : position affichée sur la carte'); });
   $('#cntTrack').textContent = all.length;
 }
 $('#expTrackCsv').onclick = () => {
-  const head = ['N° DPE','Adresse','Complément','Étiquette','Date DPE','Statut','Notes','Dernière mise à jour','Historique'];
-  const rows = Object.entries(S.status).map(([id,v])=>[id,v.a,v.c,v.l,v.d,ST[v.s]?.l||'',v.note||'',v.u?new Date(v.u).toLocaleString('fr-FR'):'',(v.h||[]).map(h=>new Date(h.t).toLocaleString('fr-FR')+' '+(ST[h.s]?.l||h.s)).join(' | ')]);
-  dl(`suivi-portes-${iso(today())}.csv`, '﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+  const head = ['N° DPE','Adresse','Complément','Étiquette','Date DPE','Statut','Nom','Téléphone','E-mail','Suite à donner','Notes','Logement','Chauffage','Dernière mise à jour','Historique'];
+  const rows = Object.entries(S.status).sort((a,b)=>((b[1].s==='interesse')-(a[1].s==='interesse'))).map(([id,v])=>[id,v.a,v.c,v.l,v.d,ST[v.s]?.l||'',v.ct?.nom||'',v.ct?.tel||'',v.ct?.mail||'',(SUITES.find(x=>x[0]===v.ct?.suite)||[,''])[1],v.note||'',v.info?.Logement||'',v.info?.Chauffage||'',v.u?new Date(v.u).toLocaleString('fr-FR'):'',(v.h||[]).map(h=>new Date(h.t).toLocaleString('fr-FR')+' '+(ST[h.s]?.l||h.s)).join(' | ')]);
+  dl(`registre-findpe-${iso(today())}.csv`, '﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
 };
 $('#expJson').onclick = () => dl(`dpefinder-sauvegarde-${iso(today())}.json`, JSON.stringify({v:1, status:S.status, tours:S.tours},null,1), 'application/json');
 $('#impJson').onchange = async e => {
@@ -1859,7 +1939,7 @@ $('#impJson').onchange = async e => {
   e.target.value='';
 };
 let wipeArm = 0;
-$('#wipe').onclick = () => { if(Date.now()-wipeArm > 4000){ wipeArm = Date.now(); $('#wipe').textContent='Confirmer l\'effacement'; setTimeout(()=>$('#wipe').textContent='Tout effacer',4000); return; } S.status={}; saveStatus(); renderTrack(); if(S.records.length){ renderMarkers(); renderList(); } $('#wipe').textContent='Tout effacer'; toast('Suivi effacé'); };
+$('#wipe').onclick = () => { if(Date.now()-wipeArm > 4000){ wipeArm = Date.now(); $('#wipe').textContent='Confirmer l\'effacement'; setTimeout(()=>$('#wipe').textContent='Tout effacer',4000); return; } S.status={}; saveStatus(); renderTrack(); if(S.records.length){ renderMarkers(); renderList(); } $('#wipe').textContent='Tout effacer'; toast('Registre effacé'); };
 
 /* =========================================================
    Onglets & démarrage
