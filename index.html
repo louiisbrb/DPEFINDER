@@ -218,10 +218,18 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .donebar .btn{background:#fff;color:var(--ok);border-color:#fff}
 .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}
 .cta{width:100%;margin:0 0 14px}
-.navbox{background:#1a73e8;color:#fff;padding:12px 16px;display:none}
-.navbox.on{display:block}
-.navbox .ins{font-size:19px;font-weight:700;line-height:1.25}
-.navbox .nsub{font:500 13px var(--mono);opacity:.9;margin-top:4px}
+.navbox{position:absolute;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:850;background:#1a5fd0;color:#fff;border-radius:16px;padding:12px 14px;display:none;gap:12px;align-items:center;box-shadow:0 8px 24px #0004}
+.navbox.on{display:flex}
+.navbox .arr{flex:none;width:52px;height:52px;border-radius:12px;background:#ffffff26;display:grid;place-items:center;font-size:32px;line-height:1;font-weight:700}
+.navbox .nt{flex:1;min-width:0}
+.navbox .dist{font:700 24px/1.05 var(--sans);letter-spacing:-.02em}
+.navbox .ins{font-size:16px;font-weight:600;line-height:1.25;margin-top:2px}
+.navbox .nsub{font:500 12.5px var(--mono);opacity:.85;margin-top:4px}
+#mOrient{display:none}
+.fieldon #mOrient{display:inline-flex}
+#mOrient.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top))!important}
+.fmini .stopn{flex:none;min-width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 15px var(--mono)}
 .navbox .row{margin-top:10px}
 .navbox .btn{background:#ffffff22;border-color:#ffffff55;color:#fff;min-height:36px}
 .navbox details{margin-top:8px;font-size:13.5px}
@@ -291,7 +299,11 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
  .fieldon #basemap{max-width:118px}
  .fieldon .toast{top:calc(12px + env(safe-area-inset-top))!important}
  .fieldon .leaflet-top{top:env(safe-area-inset-top)}
- .field{max-height:52vh}
+ .field{max-height:62vh;transition:max-height .2s}
+ .field.min .fhead{display:none}
+ #fCompass{display:none}
+ .fmini{padding:12px 14px}
+ .ffoot{padding-top:8px}
  .fbody{padding:12px 14px 18px}
  .fbody h3{font-size:21px}
  .logement{padding:10px}
@@ -314,11 +326,13 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
     <div class="loading" id="loading">Chargement…</div>
     <div class="maptools">
       <button class="btn sm" id="locate" title="Me localiser">Ma position</button>
+      <button class="btn sm" id="mOrient" title="Tourner la carte dans le sens où vous regardez">Orienter</button>
       <button class="btn sm" id="north" title="Remettre le nord en haut" hidden><span id="northArrow" style="display:inline-block;color:var(--red);font-weight:800">▲</span> Nord</button>
       <select id="basemap" class="btn sm" aria-label="Fond de carte" style="min-height:40px;font-size:13px">
         <option value="osm">Plan</option><option value="light">Plan clair</option><option value="ign">Plan IGN</option><option value="hyb">Satellite + rues</option><option value="sat">Satellite HD</option><option value="esri">Satellite Esri</option>
       </select>
     </div>
+    <div class="navbox" id="navBox" aria-live="polite"></div>
     <div class="maphint" id="maphint"><span id="maphintTxt"></span><button id="maphintBtn">Terminer</button><button id="maphintCancel">Annuler</button></div>
     <div class="legend" id="legend"></div>
   </div>
@@ -506,7 +520,6 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 <section class="field" id="field" aria-label="Mode terrain">
   <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><button class="btn sm" id="fCompass" title="Tourner la carte dans le sens où vous regardez">Orienter</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
   <div class="fprog"><i id="fBar"></i></div>
-  <div class="navbox" id="navBox" aria-live="polite"></div>
   <div class="fmini" id="fMini"></div>
   <div class="fbody" id="fBody"></div>
   <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><button class="btn pri" id="fNav">Guider</button><button class="btn dark" id="fNext">Suiv. →</button></div>
@@ -1366,6 +1379,15 @@ async function getJSON(u){ const r = await fetch(u); if(!r.ok) throw new Error('
 const NAV = {on:false, idx:-1, watch:null, me:null, route:null, steps:[], step:0, follow:true, layer:L.layerGroup().addTo(map), last:0, rerouteAt:0};
 map.on('dragstart', () => { if(NAV.on) NAV.follow = false; });
 const DIRS = {left:'à gauche', right:'à droite', 'slight left':'légèrement à gauche', 'slight right':'légèrement à droite', 'sharp left':'franchement à gauche', 'sharp right':'franchement à droite', straight:'tout droit', uturn:'demi-tour'};
+function stepIcon(st){
+  const m = st.maneuver||{}, mod = m.modifier||'';
+  if(m.type==='arrive') return '⚑';
+  if(m.type==='roundabout'||m.type==='rotary'||m.type==='roundabout turn') return '↻';
+  if(mod==='uturn') return '⤸';
+  if(mod.includes('left')) return mod.startsWith('slight') ? '↖' : '↰';
+  if(mod.includes('right')) return mod.startsWith('slight') ? '↗' : '↱';
+  return '↑';
+}
 function frStep(st){
   const m = st.maneuver||{}, d = DIRS[m.modifier]||'', on = st.name ? ` sur ${st.name}` : '';
   switch(m.type){
@@ -1396,10 +1418,10 @@ async function routeTo(from, to, mode){
     const j = await getJSON(`https://routing.openstreetmap.de/${sp.osrm}/${from[1].toFixed(6)},${from[0].toFixed(6)};${to[1].toFixed(6)},${to[0].toFixed(6)}?overview=full&geometries=geojson&steps=true`);
     if(j.code!=='Ok') throw 0;
     const r = j.routes[0];
-    return {line: r.geometry.coordinates.map(c=>[c[1],c[0]]), dist:r.distance, dur:r.duration/60, steps:(r.legs[0].steps||[]).map(st=>({txt:frStep(st), d:st.distance, at:[st.maneuver.location[1], st.maneuver.location[0]]}))};
+    return {line: r.geometry.coordinates.map(c=>[c[1],c[0]]), dist:r.distance, dur:r.duration/60, steps:(r.legs[0].steps||[]).map(st=>({txt:frStep(st), ic:stepIcon(st), d:st.distance, at:[st.maneuver.location[1], st.maneuver.location[0]]}))};
   }catch(e){
     const d = hav(from,to)*sp.k;
-    return {line:[from,to], dist:d, dur:d/(sp.v*1000/60), steps:[{txt:'Suivez la ligne bleue jusqu\'à l\'adresse', d, at:to}], approx:true};
+    return {line:[from,to], dist:d, dur:d/(sp.v*1000/60), steps:[{txt:'Suivez la ligne bleue jusqu\'à l\'adresse', ic:'↑', d, at:to}], approx:true};
   }
 }
 function drawNav(){
@@ -1409,32 +1431,37 @@ function drawNav(){
   L.polyline(NAV.route.line,{color:'#1a73e8',weight:6,opacity:NAV.route.approx?.6:.95}).addTo(NAV.layer);
 }
 function renderNav(){
-  const box = $('#navBox'); if(!NAV.on){ box.classList.remove('on'); box.innerHTML=''; return; }
+  const box = $('#navBox');
+  document.body.classList.toggle('navon', NAV.on);
+  if(!NAV.on){ box.classList.remove('on'); box.innerHTML=''; return; }
   const t = S.tour, s = t.stops[NAV.idx], r = NAV.route;
-  if(!r){ box.classList.add('on'); box.innerHTML = `<div class="ins">Calcul de l'itinéraire…</div>`; return; }
+  if(!r){ box.classList.add('on'); box.innerHTML = `<div class="arr">…</div><div class="nt"><div class="ins">Calcul de l'itinéraire vers ${esc(s.street)}</div></div>`; navH(); return; }
   let remain = r.dist, nextD = r.steps[NAV.step]?.d || 0;
   if(NAV.me){ const n = nearestOnLine(NAV.me, r.line); remain = Math.max(0, n.total - n.along); const st = r.steps[NAV.step]; if(st) nextD = hav(NAV.me, st.at); }
   const sp = SPEED[t.travel]; const mins = remain/(sp.v*1000/60)*(r.approx?sp.k:1);
-  const st = r.steps[NAV.step] || {txt:'Vous êtes arrivé'};
+  const st = r.steps[NAV.step] || {txt:'Vous êtes arrivé', ic:'⚑'};
   box.classList.add('on');
-  box.innerHTML = `<div class="ins">${esc(st.txt)}</div>
-    <div class="nsub">${NAV.me?`dans ${fmtKm(nextD)} · `:''}reste ${fmtKm(remain)} · ${fmtDur(mins)} · vers ${esc(s.street)}</div>
-    ${NAV.me?'':'<div class="nsub">Position GPS indisponible : départ calculé depuis l\'arrêt précédent.</div>'}
-    <div class="row"><button class="btn sm" id="navFollow">Recentrer</button><a class="btn sm" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a></div>
-    <details><summary>Toutes les étapes (${r.steps.length})</summary><ol>${r.steps.map((x,k)=>`<li class="${k===NAV.step?'cur':''}">${esc(x.txt)} <span style="opacity:.75">· ${fmtKm(x.d)}</span></li>`).join('')}</ol></details>`;
-  $('#navFollow').onclick = () => { NAV.follow = true; viewAt(NAV.me || NAV.route.line[0], 18); };
+  box.innerHTML = `<div class="arr">${st.ic||'↑'}</div><div class="nt">
+    <div class="dist">${NAV.me ? fmtKm(nextD) : fmtKm(remain)}</div>
+    <div class="ins">${esc(st.txt)}</div>
+    <div class="nsub">${fmtKm(remain)} · ${fmtDur(mins)} · arrêt ${NAV.idx+1} : ${esc(s.street)}</div></div>`;
+  box.onclick = () => { NAV.follow = true; if(NAV.me) viewAt(NAV.me, Math.max(map.getZoom(),17)); };
+  navH();
 }
+function navH(){ const h = $('#navBox').offsetHeight; document.documentElement.style.setProperty('--navh', h+'px'); }
 /* ---------- position en direct, cap et cadrage ---------- */
 const TRK = {watch:null, ll:null, acc:null, head:null, compass:null, marker:null, accC:null};
 const sheetH = () => (innerWidth<=860 && $('#field').classList.contains('on')) ? $('#field').offsetHeight : 0;
 function viewAt(ll, z){ // centre ll dans la partie de carte non couverte par le panneau
   const h = sheetH(); const zoom = z ?? map.getZoom();
   map.setView(ll, zoom, {animate:false});
-  if(!h) return;
+  if(!h && !topH()) return;
   const sz = map.getSize(), cp = map.latLngToContainerPoint(ll);
-  map.panBy([cp.x - sz.x/2, cp.y - (sz.y - h)/2], {animate:false});
+  const top = topH();
+  map.panBy([cp.x - sz.x/2, cp.y - (top + (sz.y - h - top)/2)], {animate:false});
 }
-function fitVisible(pts){ const h = sheetH(); map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[50,60], paddingBottomRight:[50, h+40], maxZoom:18, animate:false}); }
+const topH = () => NAV.on ? $('#navBox').offsetHeight + 20 : 0;
+function fitVisible(pts){ const h = sheetH(); map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[50,60+topH()], paddingBottomRight:[50, h+40], maxZoom:18, animate:false}); }
 function meIcon(){ return L.divIcon({className:'', html:'<div class="me"><u></u><i></i><b></b></div>', iconSize:[64,64], iconAnchor:[32,32]}); }
 function drawMe(){
   if(!TRK.ll) return;
@@ -1499,6 +1526,7 @@ function setHU(on){
   HU.on = on && ROT;
   $('#fCompass').classList.toggle('on', HU.on);
   $('#fCompass').textContent = HU.on ? 'Orientée ✓' : 'Orienter';
+  $('#mOrient').classList.toggle('on', HU.on); $('#mOrient').textContent = HU.on ? 'Orientée ✓' : 'Orienter';
   if(!HU.on){ if(ROT) map.setBearing(0); }
   else { const h = TRK.compass ?? TRK.head; if(h!=null) huTarget(h); if(TRK.ll) viewAt(TRK.ll, Math.max(map.getZoom(),17)); }
   updNorth();
@@ -1531,7 +1559,7 @@ function updMini(){
   const s = t.stops[S.fieldIdx]; if(!s) return;
   const d = TRK.ll ? hav(TRK.ll, s.ll) : null;
   const left = s.recs.filter(r=>!S.status[r.id]?.s).length;
-  $('#fMini').innerHTML = `<div style="flex:1;min-width:0"><div class="ad">${esc(s.street)}</div><div class="sub">${left}/${s.n} porte${s.n>1?'s':''} à faire${d!=null?` · <span class="dd">à ${fmtKm(d)}</span>`:''}</div></div><button class="open" type="button">Noter ▴</button>`;
+  $('#fMini').innerHTML = `<span class="stopn">${S.fieldIdx+1}</span><div style="flex:1;min-width:0"><div class="ad">${esc(s.street)}</div><div class="sub">${left}/${s.n} porte${s.n>1?'s':''} à faire${d!=null?` · <span class="dd">à ${fmtKm(d)}</span>`:''}</div></div><button class="open" type="button">Noter ▴</button>`;
   const de = $('#fDist'); if(de) de.textContent = d!=null ? `à ${fmtKm(d)} de vous` : '';
 }
 
@@ -1550,7 +1578,7 @@ async function startNav(i){
   const t = S.tour, s = t.stops[i];
   stopNav(true);
   Object.assign(NAV, {on:true, idx:i, route:null, steps:[], step:0, follow:true, me:null});
-  $('#fNav').textContent = 'Arrêter le guidage';
+  $('#fNav').textContent = 'Arrêter';
   renderNav();
   let from = null;
   if(TRK.ll){ from = TRK.ll; NAV.me = from; } else { try{ from = await geoOnce(); NAV.me = from; }catch(e){ from = i>0 ? t.stops[i-1].ll : t.start.ll; } }
@@ -1661,6 +1689,7 @@ function firstTodo(){ const t=S.tour; if(!t) return 0; const i = t.stops.findInd
 function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); renderField.idx = -1; if(!S.tours.some(x=>x.id===S.tour.id)) saveTour(true); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860){ scrollTo({top:0}); } setMin(false); syncLayers(); startTrack(); setTimeout(()=>{ map.invalidateSize(); renderField(); requestAnimationFrame(()=>{ const s=S.tour.stops[S.fieldIdx]; if(TRK.ll && hav(TRK.ll,s.ll)<2500) fitVisible([TRK.ll,s.ll]); else viewAt(s.ll,17); }); },80); }
 $('#fMin').onclick = () => { setMin(!$('#field').classList.contains('min')); setTimeout(()=>{ const s=S.tour.stops[S.fieldIdx]; if(!NAV.on && s) viewAt(s.ll); }, 30); };
 $('#fCompass').onclick = toggleOrient;
+$('#mOrient').onclick = toggleOrient;
 function closeField(){ setHU(false); stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
 $('#openField').onclick = () => openField(firstTodo());
 $('#fClose').onclick = closeField;
@@ -1684,7 +1713,7 @@ function renderField(){
   $('#fEta').textContent = `${tt.clockAt(tt.legs[i].arr)} · ${done}/${doors} portes`;
   $('#fBar').style.width = (doors ? done/doors*100 : 0)+'%';
   if(NAV.on && NAV.idx!==i) stopNav();
-  $('#fNav').textContent = NAV.on ? 'Arrêter le guidage' : 'Guider';
+  $('#fNav').textContent = NAV.on ? 'Arrêter' : 'Guider';
   $('#fNav').onclick = () => NAV.on ? stopNav() : startNav(i);
   const next = t.stops[i+1];
   const allDone = s.recs.every(r=>S.status[r.id]?.s);
