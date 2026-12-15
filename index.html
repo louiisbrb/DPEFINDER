@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DPE Finder · tournées de prospection</title>
+<meta name="description" content="Carte des DPE récents (données ADEME), filtres par étiquette et date, tournées de prospection optimisées et suivi porte à porte.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DPE Finder">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#5b6570,#9fb0ba);
+--panel:light-dark(#e3ecf0,#18252c);--line:light-dark(#d3dde2,#2a3a43);--soft:light-dark(#f3f7f9,#142027);
+--red:#e3120b;--slate:light-dark(#2e6f8e,#5fa6c8);--ok:#0a8f5a;--warn:#d98e04;
+--A:#009c6d;--B:#52b153;--C:#a5cc74;--D:#f4e70f;--E:#f0b50f;--F:#eb8235;--G:#d7221f;
+--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--sans:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--slate)}
+::selection{background:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+
+/* ---------- layout ---------- */
+.top{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line);background:var(--bg);position:relative;z-index:900}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+.brand i{width:26px;height:26px;display:grid;grid-template-rows:repeat(4,1fr);gap:2px}
+.brand i b{display:block;border-radius:1px}
+.brand i b:nth-child(1){background:var(--A);width:40%}.brand i b:nth-child(2){background:var(--D);width:60%}.brand i b:nth-child(3){background:var(--F);width:80%}.brand i b:nth-child(4){background:var(--G);width:100%}
+.status{font:500 12.5px var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.status b{color:var(--ink);font-weight:600}
+.app{display:grid;grid-template-columns:440px minmax(0,1fr);height:calc(100% - 56px - env(safe-area-inset-top))}
+.panel{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--bg);overflow:hidden;order:0}
+#map{height:100%;background:var(--soft);order:1}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);flex:none}
+.tabs button{border:0;background:none;padding:12px 4px 10px;font-weight:600;font-size:14px;color:var(--mute);border-bottom:3px solid transparent;min-height:46px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.tabs button small{font:500 11px var(--mono);margin-left:4px;color:var(--mute)}
+.view{flex:1;overflow-y:auto;padding:16px 16px 90px;display:none}
+.view.on{display:block}
+@media(max-width:860px){
+ body{overflow:auto}
+ .app{display:flex;flex-direction:column;height:auto;min-height:calc(100% - 56px)}
+ #map{height:46vh;min-height:280px;position:sticky;top:0;z-index:5;order:0}
+ .panel{border-right:0;overflow:visible;order:1}
+ .tabs{position:sticky;top:46vh;background:var(--bg);z-index:6}
+ .view{overflow:visible;padding-bottom:120px}
+ .status{display:none}
+}
+
+/* ---------- form atoms ---------- */
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2:first-child{margin-top:0}
+h2 span{font:500 12px var(--mono);color:var(--mute)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:8px 4px;font-weight:600;font-size:13.5px;min-height:40px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px #0002}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);font-weight:500}
+input[type=text],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font-size:16px}
+textarea{min-height:80px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 13px;font-weight:600;font-size:14px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.pri:hover{filter:brightness(.93)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:13px}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.big{width:100%;min-height:52px;font-size:16px;margin-top:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.labels{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.lab{border:0;border-radius:8px;font-weight:700;font-size:17px;min-height:46px;opacity:.28;transition:opacity .15s,transform .15s;color:#fff}
+.lab[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 2px #0003}
+.lab.dk{color:#1b1b1b}
+.ges .lab{min-height:36px;font-size:14px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.note{background:var(--soft);border-left:3px solid var(--slate);padding:10px 12px;border-radius:0 8px 8px 0;font-size:13.5px;margin:10px 0}
+.note.err{border-color:var(--red)}
+details.more{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
+details.more summary{cursor:pointer;font-weight:600;padding:10px 0;list-style:none;display:flex;justify-content:space-between}
+details.more summary::after{content:'+';font:500 18px var(--mono)}
+details.more[open] summary::after{content:'–'}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.check{display:flex;gap:10px;align-items:center;min-height:40px;font-size:14px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--red)}
+.sugg{position:relative}
+.sugg ul{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0002;z-index:1000;max-height:260px;overflow:auto}
+.sugg li{padding:10px;border-radius:7px;cursor:pointer;font-size:14px}
+.sugg li:hover,.sugg li.act{background:var(--panel)}
+.sugg li small{display:block;color:var(--mute);font-size:12px}
+.tag{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:99px;padding:5px 6px 5px 12px;font-weight:600;font-size:13.5px;margin-top:8px}
+.tag button{border:0;background:var(--bg);border-radius:99px;width:24px;height:24px;line-height:1}
+
+/* ---------- results ---------- */
+.dist{display:flex;height:38px;border-radius:8px;overflow:hidden;margin:4px 0 6px}
+.dist div{display:flex;align-items:center;justify-content:center;font:600 12px var(--mono);color:#fff;min-width:0;overflow:hidden}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.kpi{background:var(--soft);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font:600 22px/1.1 var(--mono);letter-spacing:-.03em}
+.kpi span{font-size:12px;color:var(--mute)}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line);align-items:start;cursor:pointer}
+.item:hover{background:var(--soft)}
+.item.sel{background:var(--panel)}
+.badge{width:46px;height:46px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:21px;color:#fff;position:relative}
+.badge.dk{color:#1b1b1b}
+.badge em{position:absolute;right:-5px;bottom:-5px;font:600 10.5px var(--mono);font-style:normal;background:var(--ink);color:var(--bg);border-radius:99px;padding:1px 6px;border:2px solid var(--bg)}
+.ad{font-weight:600;font-size:15px;line-height:1.3}
+.sub{font-size:13px;color:var(--mute);margin-top:2px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:12.5px;color:var(--mute)}
+.meta span{white-space:nowrap}
+.date{font:600 12.5px var(--mono);text-align:right;white-space:nowrap}
+.date small{display:block;color:var(--mute);font-weight:500}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px 2px 7px;margin-top:6px;background:var(--soft)}
+.st::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c,#999)}
+.minis{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
+.mini{font:700 11px var(--mono);color:#fff;border-radius:4px;padding:1px 5px}
+.mini.dk{color:#1b1b1b}
+.empty{padding:28px 6px;color:var(--mute);font-size:14.5px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.more-btn{margin:14px auto;display:flex}
+
+/* ---------- tour ---------- */
+.stops{list-style:none;padding:0;margin:12px 0;counter-reset:s}
+.stop{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.num{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 13px var(--mono)}
+.stop.done .num{background:var(--ok)}
+.eta{font:600 13px var(--mono);text-align:right}
+.eta small{display:block;color:var(--mute);font-weight:500;font-size:11.5px}
+.leg{font:500 11.5px var(--mono);color:var(--mute);padding:2px 0 0 44px}
+.ord{display:flex;gap:4px;margin-top:6px}
+.ord button{border:1px solid var(--line);background:var(--bg);border-radius:6px;width:32px;height:30px;font-size:13px}
+.sum{background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px;margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sum b{display:block;font:600 21px/1.1 var(--mono);letter-spacing:-.03em}
+.sum span{font-size:12px;opacity:.7}
+.bar{height:8px;background:var(--panel);border-radius:99px;overflow:hidden;margin:12px 0 4px;display:flex}
+.bar i{display:block;height:100%}
+.exports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.gm{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.saved{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+
+/* ---------- tracking ---------- */
+.stgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stbox{border-radius:10px;padding:10px 12px;background:var(--soft);border-left:4px solid var(--c)}
+.stbox b{font:600 22px var(--mono);display:block}
+.stbox span{font-size:12.5px;color:var(--mute)}
+
+/* ---------- drawer & field ---------- */
+.scrim{position:fixed;inset:0;background:#0006;z-index:2000;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);z-index:2001;transform:translateX(100%);transition:transform .25s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column;box-shadow:-10px 0 40px #0003}
+.drawer.on{transform:none}
+.dhead{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;padding-top:calc(16px + env(safe-area-inset-top))}
+.dhead h3{margin:0;font-size:19px;line-height:1.25;letter-spacing:-.01em}
+.dbody{flex:1;overflow-y:auto;padding:14px 18px 40px}
+.x{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:9px;min-width:42px;height:42px;font-size:20px;flex:none}
+.logement{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.lhead{display:flex;gap:10px;align-items:center}
+.lhead .badge{width:40px;height:40px;font-size:18px}
+dl.kv{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:13.5px}
+dl.kv dt{color:var(--mute)}
+dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.stbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.stbtns button{border:1px solid var(--line);background:var(--bg);border-radius:9px;min-height:46px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.stbtns button::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.stbtns button[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+.stbtns button[aria-pressed=true]::before{background:#fff}
+.hist{font:500 12px var(--mono);color:var(--mute);margin-top:6px}
+.field{position:fixed;top:56px;right:0;bottom:0;width:min(460px,100%);background:var(--bg);z-index:2100;display:none;flex-direction:column;box-shadow:-10px 0 40px #0003}
+@media(max-width:860px){.field{top:44vh;left:0;width:auto;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #0004}}
+.pin.cur{background:var(--red);transform:scale(1.3);box-shadow:0 0 0 5px #e3120b44}
+.donebar{background:var(--ok);color:#fff;border-radius:12px;padding:12px 14px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
+.donebar .btn{background:#fff;color:var(--ok);border-color:#fff}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.cta{width:100%;margin:0 0 14px}
+.fieldon .modebadge,.fieldon .legend{display:none}
+.recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.field.on{display:flex}
+.fhead{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.fprog{height:5px;background:var(--panel)}
+.fprog i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.fbody{flex:1;overflow-y:auto;padding:16px 16px 24px}
+.fbody h3{font-size:24px;line-height:1.15;margin:4px 0 4px;letter-spacing:-.02em}
+.ffoot{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.ffoot .btn{min-height:54px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-weight:600;font-size:14px;z-index:3000;transition:transform .25s;max-width:92vw}
+.toast.on{transform:translate(-50%,0)}
+.loading{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:800;background:var(--ink);color:var(--bg);border-radius:99px;padding:8px 16px;font:600 13px var(--mono);display:none;box-shadow:0 6px 20px #0003}
+.loading.on{display:block}
+.mapwrap{position:relative;order:1;height:100%}
+.maptools{position:absolute;right:10px;top:10px;z-index:800;display:flex;flex-direction:column;gap:6px}
+.maptools .btn{box-shadow:0 2px 8px #0002;min-height:40px}
+.maphint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:800;background:var(--red);color:#fff;border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px;display:none;gap:10px;align-items:center;box-shadow:0 6px 20px #0003;white-space:nowrap}
+.maphint.on{display:flex}
+.maphint button{border:0;background:#fff;color:var(--red);border-radius:7px;padding:5px 10px;font-weight:700}
+.legend{position:absolute;left:10px;bottom:22px;z-index:700;background:var(--bg);border-radius:9px;padding:6px 8px;display:flex;gap:3px;box-shadow:0 2px 8px #0002}
+.legend i{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font:700 11px var(--sans);font-style:normal;color:#fff}
+@media(max-width:860px){.mapwrap{height:46vh;min-height:280px;position:sticky;top:0;z-index:5;order:0}#map{height:100%;position:static}.tabs{top:max(46vh,280px)}}
+.leaflet-container{font:inherit;background:var(--soft)}
+.leaflet-popup-content{margin:12px 14px;font-size:13.5px;line-height:1.4}
+.leaflet-popup-content .ad{font-size:14.5px}
+.pin{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;border:2px solid #fff;display:grid;place-items:center;font:700 12px var(--mono);box-shadow:0 2px 6px #0006}
+.pin.start{background:var(--red);font-size:14px}
+.pin.done{background:var(--ok)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{.top,.tabs,.maptools,.mapwrap,.exports,.ord{display:none!important}.app{display:block}.view{display:block!important;overflow:visible}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i><b></b><b></b><b></b><b></b></i>DPE Finder</div>
+  <div class="status" id="status">Données ADEME · DPE logements</div>
+  <button class="btn sm dark" id="openField" disabled>Mode terrain</button>
+</header>
+
+<main class="app">
+  <div class="mapwrap">
+    <div id="map" role="application" aria-label="Carte des DPE"></div>
+    <div class="loading" id="loading">Chargement…</div>
+    <div class="maptools">
+      <button class="btn sm" id="locate" title="Me localiser">Ma position</button>
+      <select id="basemap" class="btn sm" aria-label="Fond de carte" style="min-height:40px;font-size:13px">
+        <option value="osm">Plan OSM</option><option value="ign">Plan IGN</option><option value="light">Clair</option><option value="sat">Satellite</option>
+      </select>
+    </div>
+    <div class="maphint" id="maphint"><span id="maphintTxt"></span><button id="maphintBtn">Terminer</button><button id="maphintCancel">Annuler</button></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <aside class="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="search" aria-selected="true">Recherche</button>
+      <button role="tab" data-tab="list" aria-selected="false">Résultats<small id="cntTab">0</small></button>
+      <button role="tab" data-tab="tour" aria-selected="false">Tournée<small id="cntTour">–</small></button>
+      <button role="tab" data-tab="track" aria-selected="false">Suivi<small id="cntTrack">0</small></button>
+    </nav>
+
+    <!-- ================= RECHERCHE ================= -->
+    <section class="view on" id="v-search">
+      <h2>1 · Zone de prospection</h2>
+      <div class="seg" id="zoneMode">
+        <button data-z="circle" aria-pressed="true">Rayon</button>
+        <button data-z="poly" aria-pressed="false">Polygone</button>
+        <button data-z="commune" aria-pressed="false">Commune / CP</button>
+        <button data-z="view" aria-pressed="false">Vue carte</button>
+      </div>
+
+      <div id="z-circle" style="margin-top:12px">
+        <div class="sugg"><input type="search" id="addr" placeholder="Adresse, lieu, rue… (ex : 12 rue de la Paix Lyon)" autocomplete="off"><ul id="addrList" hidden></ul></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm" id="pickCenter">Cliquer sur la carte</button>
+          <button class="btn sm" id="centerHere">Ma position</button>
+        </div>
+        <h2>Rayon <span id="radiusVal">800 m</span></h2>
+        <input type="range" id="radius" min="100" max="5000" step="50" value="800">
+        <div class="chips" id="radiusPresets"></div>
+        <p class="hint" id="centerInfo">Aucun centre choisi : cherchez une adresse ou cliquez sur la carte.</p>
+      </div>
+
+      <div id="z-poly" style="margin-top:12px" hidden>
+        <div class="row"><button class="btn sm dark" id="drawPoly">Dessiner la zone</button><button class="btn sm" id="clearPoly">Effacer</button></div>
+        <p class="hint" id="polyInfo">Cliquez sur la carte pour poser chaque sommet, puis « Terminer ». Idéal pour un quartier ou un lotissement précis.</p>
+      </div>
+
+      <div id="z-commune" style="margin-top:12px" hidden>
+        <div class="sugg"><input type="search" id="commune" placeholder="Nom de commune ou code postal (ex : 69003)" autocomplete="off"><ul id="communeList" hidden></ul></div>
+        <div id="communeSel"></div>
+        <p class="hint">Une grande ville peut compter des milliers de DPE : resserrez la période ou les étiquettes.</p>
+      </div>
+
+      <div id="z-view" style="margin-top:12px" hidden>
+        <p class="hint">La recherche porte sur la partie de la carte visible à l'écran. Zoomez sur le secteur voulu avant de lancer.</p>
+      </div>
+
+      <h2>2 · Date du DPE <span id="dateSpan"></span></h2>
+      <div class="chips" id="datePresets"></div>
+      <div class="grid2" style="margin-top:10px">
+        <label class="fld">Du<input type="date" id="dFrom"></label>
+        <label class="fld">Au (inclus)<input type="date" id="dTo"></label>
+      </div>
+      <label class="fld" style="margin-top:8px">Date prise en compte
+        <select id="dField">
+          <option value="date_etablissement_dpe">Date d'établissement du DPE</option>
+          <option value="date_visite_diagnostiqueur">Date de visite du diagnostiqueur</option>
+          <option value="date_reception_dpe">Date de réception par l'ADEME</option>
+        </select>
+      </label>
+
+      <h2>3 · Étiquette énergie (DPE) <span id="labCount"></span></h2>
+      <div class="labels" id="labels"></div>
+      <div class="chips" id="labPresets" style="margin-top:8px"></div>
+
+      <details class="more" id="moreF">
+        <summary>Filtres avancés</summary>
+        <h2>Étiquette climat (GES)</h2>
+        <div class="labels ges" id="gesLabels"></div>
+        <h2>Type de logement</h2>
+        <div class="chips" id="types"></div>
+        <h2>Base de données</h2>
+        <label class="check"><input type="checkbox" id="dsExist" checked> Logements existants (vente, location)</label>
+        <label class="check"><input type="checkbox" id="dsNeuf"> Logements neufs</label>
+        <h2>Surface habitable (m²)</h2>
+        <div class="grid2"><input type="number" id="sMin" placeholder="min" inputmode="numeric"><input type="number" id="sMax" placeholder="max" inputmode="numeric"></div>
+        <h2>Année de construction</h2>
+        <div class="grid2"><input type="number" id="yMin" placeholder="à partir de" inputmode="numeric"><input type="number" id="yMax" placeholder="jusqu'à" inputmode="numeric"></div>
+        <h2>Énergie de chauffage</h2>
+        <select id="energy">
+          <option value="">Toutes</option><option value="lectricit">Électricité</option><option value="Gaz naturel">Gaz naturel</option><option value="Fioul">Fioul</option><option value="Bois">Bois</option><option value="GPL">GPL / propane</option><option value="seau">Réseau de chaleur</option><option value="Charbon">Charbon</option>
+        </select>
+        <h2>Options</h2>
+        <label class="check"><input type="checkbox" id="precise"> Adresses précises uniquement (géocodées au numéro)</label>
+        <label class="check"><input type="checkbox" id="hideDone"> Masquer les portes déjà prospectées</label>
+        <label class="fld" style="margin-top:6px">Nombre maximum de DPE chargés
+          <select id="maxN"><option>500</option><option selected>2000</option><option>5000</option><option>10000</option></select>
+        </label>
+      </details>
+
+      <button class="btn pri big" id="go">Rechercher les DPE</button>
+      <div id="searchMsg"></div>
+    </section>
+
+    <!-- ================= RÉSULTATS ================= -->
+    <section class="view" id="v-list">
+      <div id="listHead"></div>
+      <div class="tools">
+        <input type="search" id="q" placeholder="Filtrer : rue, n° DPE, chauffage…">
+        <select id="sort" class="btn" aria-label="Trier">
+          <option value="date">Plus récents</option><option value="worst">Pires étiquettes</option><option value="dist">Distance</option><option value="doors">Nb de logements</option><option value="addr">Adresse</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:6px">
+        <div class="seg" id="groupMode" style="flex:1"><button data-g="addr" aria-pressed="true">Par adresse</button><button data-g="dpe" aria-pressed="false">Par DPE</button></div>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+
+    <!-- ================= TOURNÉE ================= -->
+    <section class="view" id="v-tour">
+      <h2>Point de départ</h2>
+      <div class="seg" id="startMode">
+        <button data-s="center" aria-pressed="true">Centre zone</button>
+        <button data-s="gps" aria-pressed="false">Ma position</button>
+        <button data-s="pick" aria-pressed="false">Sur la carte</button>
+      </div>
+      <div class="sugg" style="margin-top:8px"><input type="search" id="startAddr" placeholder="…ou une adresse de départ" autocomplete="off"><ul id="startList" hidden></ul></div>
+      <p class="hint" id="startInfo"></p>
+
+      <h2>Déplacement</h2>
+      <div class="seg" id="travel">
+        <button data-m="foot" aria-pressed="true">À pied</button>
+        <button data-m="bike" aria-pressed="false">Vélo</button>
+        <button data-m="car" aria-pressed="false">Voiture</button>
+      </div>
+
+      <h2>Temps disponible <span id="budgetVal">2 h</span></h2>
+      <div class="chips" id="budgetPresets"></div>
+      <input type="range" id="budget" min="15" max="480" step="15" value="120" style="margin-top:6px">
+
+      <div class="grid2" style="margin-top:12px">
+        <label class="fld">Minutes par porte<input type="number" id="perDoor" value="4" min="0.5" step="0.5" inputmode="decimal"></label>
+        <label class="fld">Max. par immeuble (min)<input type="number" id="cap" value="20" min="2" step="1" inputmode="numeric"></label>
+      </div>
+      <label class="fld" style="margin-top:8px">Heure de départ<input type="time" id="startTime"></label>
+      <p class="hint">Dans un immeuble avec beaucoup de DPE, le temps sur place est plafonné : vous ne frappez pas forcément à toutes les portes.</p>
+
+      <h2>Priorité</h2>
+      <div class="seg" id="prio">
+        <button data-p="recent" aria-pressed="true">Récents</button>
+        <button data-p="worst" aria-pressed="false">Passoires</button>
+        <button data-p="doors" aria-pressed="false">Max portes</button>
+        <button data-p="near" aria-pressed="false">Proches</button>
+      </div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="loop"> Revenir au point de départ</label>
+      <label class="check"><input type="checkbox" id="skipDone" checked> Ignorer les portes déjà traitées (sauf « À rappeler »)</label>
+      <label class="check"><input type="checkbox" id="onlyTour"> Sur la carte, n'afficher que la tournée</label>
+
+      <button class="btn pri big" id="build">Générer la tournée</button>
+      <div id="tourOut"></div>
+
+      <h2 style="margin-top:28px">Tournées enregistrées</h2>
+      <div id="savedTours"></div>
+    </section>
+
+    <!-- ================= SUIVI ================= -->
+    <section class="view" id="v-track">
+      <div id="trackStats"></div>
+      <h2>Historique des portes</h2>
+      <div class="tools"><input type="search" id="tq" placeholder="Rechercher une adresse, une note…"><select id="tst" class="btn" aria-label="Statut"></select></div>
+      <div class="list" id="trackList"></div>
+      <h2 style="margin-top:24px">Sauvegarde</h2>
+      <p class="hint">Les statuts et notes sont enregistrés dans ce navigateur. Exportez-les régulièrement pour les garder ou les passer sur un autre appareil.</p>
+      <div class="exports">
+        <button class="btn" id="expTrackCsv">Export CSV</button>
+        <button class="btn" id="expJson">Sauvegarde .json</button>
+        <label class="btn" for="impJson">Importer .json<input type="file" id="impJson" accept=".json,application/json" hidden></label>
+        <button class="btn" id="wipe">Tout effacer</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="dhead"><div><h3 id="dTitle"></h3><div class="sub" id="dSub"></div></div><button class="x" id="dClose" aria-label="Fermer">×</button></div>
+  <div class="dbody" id="dBody"></div>
+</aside>
+
+<section class="field" id="field" aria-label="Mode terrain">
+  <div class="fhead"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><span class="sub" id="fEta" style="margin:0"></span><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
+  <div class="fprog"><i id="fBar"></i></div>
+  <div class="fbody" id="fBody"></div>
+  <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><a class="btn pri" id="fNav" target="_blank" rel="noopener">Itinéraire</a><button class="btn dark" id="fNext">Suiv. →</button></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* =========================================================
+   Constantes & utilitaires
+   ========================================================= */
+const API = 'https://data.ademe.fr/data-fair/api/v1/datasets/';
+const DS = {exist:'dpe03existant', neuf:'dpe02neuf'};
+const LABELS = ['A','B','C','D','E','F','G'];
+const LCOL = {A:'#009c6d',B:'#52b153',C:'#a5cc74',D:'#f4e70f',E:'#f0b50f',F:'#eb8235',G:'#d7221f'};
+const GCOL = {A:'#a4dbf8',B:'#8cb4d3',C:'#7792b1',D:'#5f6f8f',E:'#4a4d6f',F:'#353150',G:'#1f1531'};
+const DARKTXT = new Set(['C','D','E']);
+const GDARK = new Set(['A','B']);
+const ST = {
+  toque:{l:'Toqué',c:'#2e6f8e'},
+  absent:{l:'Absent',c:'#7c8a99'},
+  rappel:{l:'À rappeler',c:'#d98e04'},
+  interesse:{l:'Intéressé',c:'#0a8f5a'},
+  rdv:{l:'RDV pris',c:'#6b3fa0'},
+  refus:{l:'Pas intéressé',c:'#e3120b'},
+  inaccessible:{l:'Inaccessible',c:'#3d3d3d'}
+};
+const SELECT = ['numero_dpe','date_etablissement_dpe','date_visite_diagnostiqueur','date_reception_dpe','date_fin_validite_dpe','etiquette_dpe','etiquette_ges','adresse_ban','numero_voie_ban','nom_rue_ban','code_postal_ban','nom_commune_ban','code_insee_ban','identifiant_ban','score_ban','statut_geocodage','adresse_brut','complement_adresse_logement','complement_adresse_batiment','_geopoint','type_batiment','surface_habitable_logement','surface_habitable_immeuble','nombre_appartement','annee_construction','periode_construction','numero_etage_appartement','nombre_niveau_logement','type_energie_principale_chauffage','type_installation_chauffage','type_generateur_chauffage_principal','type_energie_principale_ecs','type_ventilation','conso_5_usages_par_m2_ep','emission_ges_5_usages_par_m2','cout_total_5_usages','cout_chauffage','qualite_isolation_enveloppe','qualite_isolation_murs','qualite_isolation_menuiseries','qualite_isolation_plancher_bas','qualite_isolation_plancher_haut_toit_terrasse','methode_application_dpe','modele_dpe'];
+const SPEED = {foot:{v:4.5,k:1.3,l:'à pied',osrm:'routed-foot/route/v1/foot',gm:'walking'},bike:{v:14,k:1.3,l:'à vélo',osrm:'routed-bike/route/v1/bike',gm:'bicycling'},car:{v:24,k:1.4,l:'en voiture',osrm:'routed-car/route/v1/driving',gm:'driving',extra:1.5}};
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today = () => { const d = new Date(); d.setHours(12,0,0,0); return d; };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const parseD = s => { if(!s) return null; const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d,12); };
+const fmtD = s => { const d = parseD(s); return d ? d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}) : '–'; };
+const ageDays = s => { const d = parseD(s); return d ? Math.round((today()-d)/864e5) : 9999; };
+const relD = s => { const a = ageDays(s); return a<=0 ? "aujourd'hui" : a===1 ? 'hier' : a<31 ? `il y a ${a} j` : a<365 ? `il y a ${Math.round(a/30.4)} mois` : `il y a ${(a/365).toFixed(1).replace('.',',')} ans`; };
+const fmtN = (n,d=0) => n==null||isNaN(n) ? '–' : Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d});
+const fmtDur = m => { m = Math.round(m); const h = Math.floor(m/60); return h ? `${h} h ${pad(m%60)}` : `${m} min`; };
+const fmtKm = m => m<1000 ? `${Math.round(m)} m` : `${(m/1000).toFixed(1).replace('.',',')} km`;
+const hav = (a,b) => { const R=6371e3, t=Math.PI/180, dLa=(b[0]-a[0])*t, dLo=(b[1]-a[1])*t; const x=Math.sin(dLa/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
+const toast = (m,ms=2600) => { const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('on'),ms); };
+const store = {
+  get(k,def){ try{ const v = localStorage.getItem('dpef.'+k); return v ? JSON.parse(v) : def; }catch(e){ return def; } },
+  set(k,v){ try{ localStorage.setItem('dpef.'+k, JSON.stringify(v)); }catch(e){ toast('Stockage local indisponible : pensez à exporter.'); } }
+};
+const labBadge = (l,cls='badge') => `<span class="${cls}${DARKTXT.has(l)?' dk':''}" style="background:${LCOL[l]||'#999'}">${esc(l||'?')}</span>`;
+const gesMini = l => l ? `<span class="mini${GDARK.has(l)?' dk':''}" style="background:${GCOL[l]}">GES ${esc(l)}</span>` : '';
+const dl = (name, text, type) => { const b = new Blob([text],{type}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); };
+const copy = async t => { try{ await navigator.clipboard.writeText(t); toast('Copié dans le presse-papiers'); }catch(e){ toast('Copie impossible sur ce navigateur'); } };
+
+/* =========================================================
+   État
+   ========================================================= */
+const prefs = store.get('prefs', {});
+const S = {
+  zone: prefs.zone || 'circle',
+  center: prefs.center || null, centerLabel: prefs.centerLabel || '',
+  radius: prefs.radius || 800,
+  poly: prefs.poly || null,
+  commune: prefs.commune || null,
+  labels: new Set(prefs.labels || LABELS),
+  ges: new Set(prefs.ges || LABELS),
+  types: new Set(prefs.types || ['maison','appartement','immeuble']),
+  records: [], stops: [], byId: new Map(),
+  group: 'addr', sort: 'date', shown: 80,
+  tour: store.get('lastTour', null),
+  start: null, startMode: 'center', travel: prefs.travel || 'foot', prio: prefs.prio || 'recent',
+  status: store.get('status', {}),
+  tours: store.get('tours', []),
+  mapMode: null, fieldIdx: 0, selStop: null, lastQuery: null
+};
+const savePrefs = () => store.set('prefs', {
+  zone:S.zone, center:S.center, centerLabel:S.centerLabel, radius:S.radius, poly:S.poly,
+  commune:S.commune ? {...S.commune, contour:null} : null,
+  labels:[...S.labels], ges:[...S.ges], types:[...S.types], travel:S.travel, prio:S.prio,
+  dFrom:$('#dFrom').value, dTo:$('#dTo').value, dField:$('#dField').value, budget:+$('#budget').value, perDoor:+$('#perDoor').value, cap:+$('#cap').value,
+  sMin:$('#sMin').value, sMax:$('#sMax').value, yMin:$('#yMin').value, yMax:$('#yMax').value, energy:$('#energy').value,
+  precise:$('#precise').checked, hideDone:$('#hideDone').checked, maxN:$('#maxN').value, dsExist:$('#dsExist').checked, dsNeuf:$('#dsNeuf').checked, loop:$('#loop').checked
+});
+const saveStatus = () => { store.set('status', S.status); $('#cntTrack').textContent = Object.keys(S.status).length; };
+
+/* =========================================================
+   Carte
+   ========================================================= */
+const map = L.map('map', {preferCanvas:true, zoomControl:true}).setView(S.center || [46.6, 2.4], S.center ? 15 : 6);
+const BASES = {
+  osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
+  ign: L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{maxZoom:19,attribution:'© IGN'}),
+  light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:20,attribution:'© OpenStreetMap © CARTO'}),
+  sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri'})
+};
+let base = BASES[prefs.base] || BASES.osm; base.addTo(map);
+$('#basemap').value = prefs.base || 'osm';
+$('#basemap').onchange = e => { map.removeLayer(base); base = BASES[e.target.value]; base.addTo(map); prefs.base = e.target.value; store.set('prefs', {...store.get('prefs',{}), base:e.target.value}); };
+const zoneLayer = L.layerGroup().addTo(map);
+const dpeLayer = L.layerGroup().addTo(map);
+const tourLayer = L.layerGroup().addTo(map);
+const drawLayer = L.layerGroup().addTo(map);
+let meMarker = null;
+$('#legend').innerHTML = LABELS.map(l=>`<i style="background:${LCOL[l]};${DARKTXT.has(l)?'color:#1b1b1b':''}">${l}</i>`).join('');
+
+function geoloc(){
+  return new Promise((res,rej)=>{
+    if(!navigator.geolocation) return rej(new Error('Géolocalisation indisponible'));
+    navigator.geolocation.getCurrentPosition(p=>{
+      const ll=[p.coords.latitude,p.coords.longitude];
+      if(meMarker) meMarker.setLatLng(ll); else meMarker = L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map).bindTooltip('Vous êtes ici');
+      res(ll);
+    }, e=>rej(new Error('Position refusée ou indisponible')), {enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+  });
+}
+$('#locate').onclick = () => geoloc().then(ll=>map.setView(ll,16)).catch(e=>toast(e.message));
+
+function setMapMode(mode, txt, finish){
+  S.mapMode = mode;
+  $('#maphint').classList.toggle('on', !!mode);
+  $('#maphintTxt').textContent = txt || '';
+  $('#maphintBtn').hidden = !finish;
+  map.getContainer().style.cursor = mode ? 'crosshair' : '';
+  if(mode && innerWidth<=860) window.scrollTo({top:0,behavior:'smooth'});
+}
+$('#maphintCancel').onclick = () => { if(S.mapMode==='poly'){ tmpPoly=[]; drawLayer.clearLayers(); drawZone(); } setMapMode(null); };
+$('#maphintBtn').onclick = () => finishPoly();
+
+map.on('click', e => {
+  const ll = [e.latlng.lat, e.latlng.lng];
+  if(S.mapMode==='center'){ setCenter(ll, `Point ${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}`); setMapMode(null); reverse(ll).then(l=>{ if(l){ S.centerLabel=l; drawZone(); savePrefs(); } }); }
+  else if(S.mapMode==='start'){ S.start={ll, label:'Point choisi sur la carte'}; setMapMode(null); renderStart(); reverse(ll).then(l=>{ if(l){ S.start.label=l; renderStart(); } }); }
+  else if(S.mapMode==='poly'){ tmpPoly.push(ll); drawTmpPoly(); }
+});
+
+/* =========================================================
+   Géocodage (Base Adresse Nationale / geo.api.gouv.fr)
+   ========================================================= */
+async function geocode(q, opts=''){
+  const urls = [`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=6${opts}`, `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=6${opts}`];
+  for(const u of urls){ try{ const r = await fetch(u); if(r.ok){ const j = await r.json(); return (j.features||[]).map(f=>({label:f.properties.label, ctx:f.properties.context, ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]], type:f.properties.type})); } }catch(e){} }
+  return [];
+}
+async function reverse(ll){
+  const urls = [`https://data.geopf.fr/geocodage/reverse?lat=${ll[0]}&lon=${ll[1]}&limit=1`,`https://api-adresse.data.gouv.fr/reverse/?lat=${ll[0]}&lon=${ll[1]}`];
+  for(const u of urls){ try{ const r = await fetch(u); if(r.ok){ const j = await r.json(); if(j.features && j.features[0]) return j.features[0].properties.label; } }catch(e){} }
+  return null;
+}
+function autocomplete(input, list, search, pick){
+  let t, items=[], act=-1;
+  const close = () => { list.hidden = true; act=-1; };
+  const render = () => { list.innerHTML = items.map((it,i)=>`<li data-i="${i}" class="${i===act?'act':''}">${esc(it.label)}<small>${esc(it.ctx||'')}</small></li>`).join(''); list.hidden = !items.length; };
+  input.addEventListener('input', () => { clearTimeout(t); const q = input.value.trim(); if(q.length<3){ close(); return; } t = setTimeout(async()=>{ items = await search(q); act=-1; render(); }, 250); });
+  input.addEventListener('keydown', e => {
+    if(list.hidden) return;
+    if(e.key==='ArrowDown'){ act=Math.min(items.length-1,act+1); render(); e.preventDefault(); }
+    else if(e.key==='ArrowUp'){ act=Math.max(0,act-1); render(); e.preventDefault(); }
+    else if(e.key==='Enter'){ e.preventDefault(); const it = items[Math.max(0,act)]; if(it){ pick(it); input.value = it.label; close(); } }
+    else if(e.key==='Escape') close();
+  });
+  list.addEventListener('mousedown', e => { const li = e.target.closest('li'); if(!li) return; e.preventDefault(); const it = items[+li.dataset.i]; pick(it); input.value = it.label; close(); });
+  input.addEventListener('blur', () => setTimeout(close, 150));
+}
+
+/* =========================================================
+   Zone
+   ========================================================= */
+let tmpPoly = [];
+function setCenter(ll, label){ S.center = ll; S.centerLabel = label || ''; drawZone(true); savePrefs(); }
+function drawZone(fit){
+  zoneLayer.clearLayers();
+  const red = getComputedStyle(document.documentElement).getPropertyValue('--red').trim() || '#e3120b';
+  if(S.zone==='circle' && S.center){
+    const c = L.circle(S.center,{radius:S.radius,color:red,weight:2,fillOpacity:.05,dashArray:'6 6',interactive:false}).addTo(zoneLayer);
+    const m = L.marker(S.center,{draggable:true,icon:L.divIcon({className:'',html:'<div class="pin start">+</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(zoneLayer);
+    m.on('dragend',()=>{ const p=m.getLatLng(); setCenter([p.lat,p.lng],'Point déplacé'); reverse([p.lat,p.lng]).then(l=>{ if(l){ S.centerLabel=l; $('#centerInfo').textContent='Centre : '+l; savePrefs(); } }); });
+    $('#centerInfo').textContent = 'Centre : ' + (S.centerLabel || `${S.center[0].toFixed(5)}, ${S.center[1].toFixed(5)}`) + ' · déplaçable sur la carte';
+    if(fit) map.fitBounds(c.getBounds(),{padding:[20,20]});
+  }
+  if(S.zone==='poly' && S.poly && S.poly.length>2){
+    const p = L.polygon(S.poly,{color:red,weight:2,fillOpacity:.06,interactive:false}).addTo(zoneLayer);
+    $('#polyInfo').textContent = `Zone de ${S.poly.length} sommets · ${fmtKm(Math.sqrt(polyArea(S.poly)))} de côté env.`;
+    if(fit) map.fitBounds(p.getBounds(),{padding:[20,20]});
+  }
+  if(S.zone==='commune' && S.commune){
+    if(S.commune.contour){ const g = L.geoJSON(S.commune.contour,{style:{color:red,weight:2,fillOpacity:.04},interactive:false}).addTo(zoneLayer); if(fit) map.fitBounds(g.getBounds()); }
+    else if(S.commune.centre && fit) map.setView(S.commune.centre, 13);
+    $('#communeSel').innerHTML = `<span class="tag">${esc(S.commune.label)}<button id="rmCommune" aria-label="Retirer">×</button></span>`;
+    $('#rmCommune').onclick = () => { S.commune=null; $('#communeSel').innerHTML=''; drawZone(); savePrefs(); };
+  }
+}
+function polyArea(p){ // m² approx
+  const R=6371e3,t=Math.PI/180,lat0=p[0][0]*t; let a=0;
+  const xy = p.map(q=>[q[1]*t*R*Math.cos(lat0), q[0]*t*R]);
+  for(let i=0;i<xy.length;i++){ const j=(i+1)%xy.length; a+=xy[i][0]*xy[j][1]-xy[j][0]*xy[i][1]; }
+  return Math.abs(a/2);
+}
+function inPoly(pt, poly){ let ins=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1]; if(((yi>pt[0])!==(yj>pt[0])) && (pt[1] < (xj-xi)*(pt[0]-yi)/(yj-yi)+xi)) ins=!ins; } return ins; }
+function drawTmpPoly(){ drawLayer.clearLayers(); if(!tmpPoly.length) return; L.polyline(tmpPoly.length>2?[...tmpPoly,tmpPoly[0]]:tmpPoly,{color:'#e3120b',weight:2,dashArray:'4 4'}).addTo(drawLayer); tmpPoly.forEach(ll=>L.circleMarker(ll,{radius:5,color:'#e3120b',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(drawLayer)); $('#maphintTxt').textContent = `${tmpPoly.length} point${tmpPoly.length>1?'s':''} · cliquez pour ajouter`; }
+function finishPoly(){ if(tmpPoly.length<3){ toast('Il faut au moins 3 points'); return; } S.poly = tmpPoly.slice(); tmpPoly=[]; drawLayer.clearLayers(); setMapMode(null); drawZone(true); savePrefs(); }
+
+$$('#zoneMode button').forEach(b => b.onclick = () => setZone(b.dataset.z));
+function setZone(z){
+  S.zone = z; $$('#zoneMode button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.z===z));
+  ['circle','poly','commune','view'].forEach(k=>$('#z-'+k).hidden = k!==z);
+  setMapMode(null); drawZone(true); savePrefs();
+}
+$('#pickCenter').onclick = () => setMapMode('center','Cliquez sur la carte pour placer le centre');
+$('#centerHere').onclick = () => geoloc().then(ll=>{ setCenter(ll,'Ma position'); reverse(ll).then(l=>{ if(l){ S.centerLabel=l; drawZone(); savePrefs(); } }); }).catch(e=>toast(e.message));
+$('#drawPoly').onclick = () => { tmpPoly=[]; drawLayer.clearLayers(); setMapMode('poly','Cliquez pour poser le 1er point', true); };
+$('#clearPoly').onclick = () => { S.poly=null; tmpPoly=[]; drawLayer.clearLayers(); drawZone(); $('#polyInfo').textContent='Zone effacée.'; savePrefs(); };
+const radiusP = [300,500,800,1000,1500,2000,3000];
+$('#radiusPresets').innerHTML = radiusP.map(r=>`<button class="chip" data-r="${r}">${fmtKm(r)}</button>`).join('');
+$$('#radiusPresets button').forEach(b=>b.onclick=()=>{ $('#radius').value=b.dataset.r; onRadius(true); });
+function onRadius(fit){ S.radius=+$('#radius').value; $('#radiusVal').textContent=fmtKm(S.radius); $$('#radiusPresets button').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.r===S.radius)); drawZone(fit); savePrefs(); }
+$('#radius').oninput = () => onRadius(false);
+$('#radius').onchange = () => onRadius(true);
+autocomplete($('#addr'), $('#addrList'), q=>geocode(q), it=>setCenter(it.ll, it.label));
+
+const METRO = {'75056':Array.from({length:20},(_,i)=>String(75101+i)),'69123':Array.from({length:9},(_,i)=>String(69381+i)),'13055':Array.from({length:16},(_,i)=>String(13201+i))};
+autocomplete($('#commune'), $('#communeList'), async q => {
+  const isCP = /^\d{5}$/.test(q);
+  if(/^\d{1,4}$/.test(q)) return [];
+  try{
+    const u = isCP ? `https://geo.api.gouv.fr/communes?codePostal=${q}&fields=nom,code,codesPostaux,centre,population&format=json`
+                   : `https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(q)}&fields=nom,code,codesPostaux,centre,population,departement&boost=population&limit=7&format=json`;
+    const r = await fetch(u); const j = await r.json();
+    const out = [];
+    if(isCP) out.push({label:`Code postal ${q}`, ctx:j.map(c=>c.nom).join(', ')||'Toutes les communes de ce code postal', cp:q, centre: j[0]&&j[0].centre ? [j[0].centre.coordinates[1], j[0].centre.coordinates[0]] : null});
+    j.forEach(c => out.push({label:c.nom, ctx:`${(c.codesPostaux||[]).slice(0,4).join(', ')}${c.departement?' · '+c.departement.nom:''} · ${fmtN(c.population)} hab.`, code:c.code, centre:c.centre?[c.centre.coordinates[1],c.centre.coordinates[0]]:null}));
+    return out;
+  }catch(e){ return []; }
+}, async it => {
+  S.commune = {label:it.label, code:it.code||null, cp:it.cp||null, centre:it.centre, contour:null};
+  drawZone(true); savePrefs();
+  if(it.code){ try{ const r = await fetch(`https://geo.api.gouv.fr/communes/${it.code}?fields=contour&format=geojson&geometry=contour`); if(r.ok){ S.commune.contour = await r.json(); drawZone(true); } }catch(e){} }
+});
+
+/* =========================================================
+   Filtres : dates, étiquettes, types
+   ========================================================= */
+const DPRE = [['7 jours',7],['15 jours',15],['30 jours',30],['3 mois',91],['6 mois',182],['12 mois',365]];
+$('#datePresets').innerHTML = DPRE.map(([l,n])=>`<button class="chip" data-n="${n}">${l}</button>`).join('') + `<button class="chip" data-n="month">Ce mois-ci</button><button class="chip" data-n="year">Depuis le 1er janv.</button>`;
+$$('#datePresets button').forEach(b=>b.onclick=()=>{
+  const t = today(); let f;
+  if(b.dataset.n==='month') f = new Date(t.getFullYear(), t.getMonth(), 1, 12);
+  else if(b.dataset.n==='year') f = new Date(t.getFullYear(), 0, 1, 12);
+  else f = addDays(t, -(+b.dataset.n));
+  $('#dFrom').value = iso(f); $('#dTo').value = iso(t); onDates();
+});
+function onDates(){
+  const f = $('#dFrom').value, t = $('#dTo').value;
+  $('#dateSpan').textContent = f||t ? `${f?fmtD(f):'…'} → ${t?fmtD(t):'…'}` : 'toutes dates';
+  const n = f && t ? Math.round((parseD(t)-parseD(f))/864e5) : null;
+  $$('#datePresets button').forEach(b=>{ const tt = iso(today()); let on=false;
+    if(t===tt){ if(b.dataset.n==='month') on = f===iso(new Date(today().getFullYear(),today().getMonth(),1,12)); else if(b.dataset.n==='year') on = f===iso(new Date(today().getFullYear(),0,1,12)); else on = n===+b.dataset.n; }
+    b.setAttribute('aria-pressed', on); });
+  savePrefs();
+}
+['#dFrom','#dTo'].forEach(s=>$(s).onchange=onDates);
+$('#dField').onchange = savePrefs;
+
+function labelGrid(el, set, cols, dark){
+  el.innerHTML = LABELS.map(l=>`<button class="lab${dark.has(l)?' dk':''}" data-l="${l}" style="background:${cols[l]}" aria-pressed="${set.has(l)}" aria-label="Étiquette ${l}">${l}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const l=b.dataset.l; set.has(l)?set.delete(l):set.add(l); b.setAttribute('aria-pressed',set.has(l)); updLab(); savePrefs(); });
+}
+labelGrid($('#labels'), S.labels, LCOL, DARKTXT);
+labelGrid($('#gesLabels'), S.ges, GCOL, GDARK);
+const LPRE = [['Toutes','ABCDEFG'],['D → G','DEFG'],['E · F · G','EFG'],['F · G (passoires)','FG'],['A → F','ABCDEF'],['A → C','ABC']];
+$('#labPresets').innerHTML = LPRE.map(([l,v])=>`<button class="chip" data-v="${v}">${l}</button>`).join('');
+$$('#labPresets button').forEach(b=>b.onclick=()=>{ S.labels.clear(); [...b.dataset.v].forEach(l=>S.labels.add(l)); $$('#labels button').forEach(x=>x.setAttribute('aria-pressed',S.labels.has(x.dataset.l))); updLab(); savePrefs(); });
+function updLab(){ const v=LABELS.filter(l=>S.labels.has(l)).join(''); $('#labCount').textContent = S.labels.size===7?'toutes':S.labels.size?v.split('').join(' · '):'aucune'; $$('#labPresets button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); }
+const TYPES = [['maison','Maisons'],['appartement','Appartements'],['immeuble','Immeubles entiers']];
+$('#types').innerHTML = TYPES.map(([v,l])=>`<button class="chip" data-t="${v}" aria-pressed="${S.types.has(v)}">${l}</button>`).join('');
+$$('#types button').forEach(b=>b.onclick=()=>{ const t=b.dataset.t; S.types.has(t)?S.types.delete(t):S.types.add(t); b.setAttribute('aria-pressed',S.types.has(t)); savePrefs(); });
+
+// restore inputs
+{
+  const t = today();
+  $('#dFrom').value = prefs.dFrom || iso(addDays(t,-30));
+  $('#dTo').value = prefs.dTo || iso(t);
+  if(prefs.dField) $('#dField').value = prefs.dField;
+  for(const k of ['sMin','sMax','yMin','yMax','energy','maxN']) if(prefs[k]!=null) $('#'+k).value = prefs[k];
+  for(const k of ['precise','hideDone','dsExist','dsNeuf','loop']) if(prefs[k]!=null) $('#'+k).checked = prefs[k];
+  if(prefs.budget) $('#budget').value = prefs.budget;
+  if(prefs.perDoor) $('#perDoor').value = prefs.perDoor;
+  $('#radius').value = S.radius; onRadius(false);
+  if(prefs.commune) S.commune = prefs.commune;
+  ['#sMin','#sMax','#yMin','#yMax','#energy','#maxN','#precise','#hideDone','#dsExist','#dsNeuf','#loop','#perDoor'].forEach(s=>$(s).addEventListener('change',savePrefs));
+  onDates(); updLab();
+}
+
+/* =========================================================
+   Requête ADEME
+   ========================================================= */
+function buildParams(){
+  const p = new URLSearchParams();
+  const f = $('#dFrom').value, t = $('#dTo').value, fld = $('#dField').value;
+  if(f) p.set(fld+'_gte', f);
+  if(t) p.set(fld+'_lte', t);
+  if(S.labels.size && S.labels.size<7) p.set('etiquette_dpe_in', [...S.labels].join(','));
+  if(S.ges.size && S.ges.size<7) p.set('etiquette_ges_in', [...S.ges].join(','));
+  if(S.types.size && S.types.size<3) p.set('type_batiment_in', [...S.types].join(','));
+  const z = S.zone;
+  if(z==='circle'){ if(!S.center) throw new Error('Choisissez d\'abord le centre de la zone (adresse, position ou clic sur la carte).'); p.set('geo_distance', `${S.center[1]},${S.center[0]},${S.radius}`); }
+  else if(z==='poly'){ if(!S.poly||S.poly.length<3) throw new Error('Dessinez d\'abord la zone sur la carte.'); const la=S.poly.map(q=>q[0]), lo=S.poly.map(q=>q[1]); p.set('bbox', [Math.min(...lo),Math.min(...la),Math.max(...lo),Math.max(...la)].join(',')); }
+  else if(z==='commune'){ if(!S.commune) throw new Error('Choisissez une commune ou un code postal.'); if(S.commune.cp) p.set('code_postal_ban_eq', S.commune.cp); else if(METRO[S.commune.code]) p.set('code_insee_ban_in', METRO[S.commune.code].join(',')); else p.set('code_insee_ban_eq', S.commune.code); }
+  else { const b = map.getBounds(); p.set('bbox', [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(6)).join(',')); }
+  p.set('sort', '-'+fld);
+  return p;
+}
+async function fetchDS(ds, params, max, onProg){
+  let out = [], total = 0;
+  const p = new URLSearchParams(params); p.set('size', String(Math.min(1000,max))); p.set('select', SELECT.join(','));
+  let url = API + ds + '/lines?' + p.toString(), triedNoSelect = false;
+  while(url && out.length < max){
+    let r;
+    try{ r = await fetch(url); }catch(e){ throw new Error('Impossible de joindre data.ademe.fr. Vérifiez la connexion internet.'); }
+    if(r.status===400 && !triedNoSelect){ triedNoSelect=true; p.delete('select'); url = API + ds + '/lines?' + p.toString(); continue; }
+    if(!r.ok) throw new Error(`L'API ADEME a répondu ${r.status}.`);
+    const j = await r.json(); total = j.total; out = out.concat(j.results||[]);
+    onProg(out.length, total);
+    url = (j.results||[]).length ? j.next : null;
+  }
+  return {rows: out.slice(0,max), total};
+}
+function norm(r, ds){
+  let ll = null;
+  if(r._geopoint){ const [a,b] = String(r._geopoint).split(',').map(Number); if(!isNaN(a)&&!isNaN(b)) ll=[a,b]; }
+  return {...r, _ds: ds, ll, id: r.numero_dpe || r._id};
+}
+function stopKey(r){ return r.identifiant_ban ? r.identifiant_ban+'|'+(r.adresse_ban||'') : (r.adresse_ban || r.adresse_brut || r.id) + '|' + (r.ll?r.ll.map(v=>v.toFixed(5)).join(','):''); }
+const worstIdx = l => LABELS.indexOf(l);
+
+async function search(){
+  let params;
+  try{ params = buildParams(); }catch(e){ $('#searchMsg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
+  const dss = []; if($('#dsExist').checked) dss.push('exist'); if($('#dsNeuf').checked) dss.push('neuf');
+  if(!dss.length){ $('#searchMsg').innerHTML = `<div class="note err">Cochez au moins une base (existants ou neufs).</div>`; return; }
+  if(!S.labels.size){ $('#searchMsg').innerHTML = `<div class="note err">Sélectionnez au moins une étiquette.</div>`; return; }
+  const max = +$('#maxN').value;
+  const ld = $('#loading'); ld.classList.add('on'); ld.textContent = 'Interrogation de l\'ADEME…';
+  $('#go').disabled = true; $('#searchMsg').innerHTML = '';
+  try{
+    let rows = [], totals = 0;
+    for(const ds of dss){
+      const res = await fetchDS(DS[ds], params, max, (n,t)=>{ ld.textContent = `DPE ${ds==='neuf'?'neufs':'existants'} : ${fmtN(n)} / ${fmtN(Math.min(t,max))}`; });
+      rows = rows.concat(res.rows.map(r=>norm(r,ds))); totals += res.total;
+    }
+    S.rawTotal = totals;
+    S.lastQuery = {when: new Date().toISOString(), totals, loaded: rows.length, max};
+    S.records = rows;
+    applyClient();
+    $('#searchMsg').innerHTML = totals > rows.length
+      ? `<div class="note">${fmtN(totals)} DPE correspondent, ${fmtN(rows.length)} chargés (les plus récents). Réduisez la zone ou la période pour tout voir.</div>`
+      : '';
+    switchTab('list');
+    toast(`${fmtN(S.stops.length)} adresses · ${fmtN(S.filtered.length)} DPE`);
+  }catch(e){
+    $('#searchMsg').innerHTML = `<div class="note err">${esc(e.message)}</div>`;
+  }finally{ ld.classList.remove('on'); $('#go').disabled = false; }
+}
+$('#go').onclick = search;
+
+function applyClient(){
+  const sMin=+$('#sMin').value||0, sMax=+$('#sMax').value||0, yMin=+$('#yMin').value||0, yMax=+$('#yMax').value||0, en=$('#energy').value, precise=$('#precise').checked, hide=$('#hideDone').checked;
+  let rows = S.records.filter(r=>r.ll);
+  if(S.zone==='poly' && S.poly) rows = rows.filter(r=>inPoly(r.ll,S.poly));
+  if(sMin) rows = rows.filter(r=>(r.surface_habitable_logement??r.surface_habitable_immeuble)>=sMin);
+  if(sMax) rows = rows.filter(r=>(r.surface_habitable_logement??r.surface_habitable_immeuble)<=sMax);
+  if(yMin) rows = rows.filter(r=>r.annee_construction>=yMin);
+  if(yMax) rows = rows.filter(r=>r.annee_construction && r.annee_construction<=yMax);
+  if(en) rows = rows.filter(r=>String(r.type_energie_principale_chauffage||'').includes(en));
+  if(precise) rows = rows.filter(r=>/adresse/i.test(r.statut_geocodage||'') && (r.score_ban==null || r.score_ban>=0.5) && r.numero_voie_ban);
+  if(hide) rows = rows.filter(r=>{ const s=S.status[r.id]; return !s || s.s==='rappel'; });
+  S.filtered = rows;
+  S.byId = new Map(rows.map(r=>[r.id,r]));
+  const g = new Map();
+  for(const r of rows){ const k = stopKey(r); if(!g.has(k)) g.set(k,{key:k, ll:r.ll, recs:[]}); g.get(k).recs.push(r); }
+  const fld = $('#dField').value;
+  S.stops = [...g.values()].map(s=>{
+    s.recs.sort((a,b)=>String(b[fld]).localeCompare(String(a[fld])));
+    const r0 = s.recs[0];
+    s.addr = r0.adresse_ban || r0.adresse_brut || 'Adresse inconnue';
+    s.street = r0.numero_voie_ban ? `${r0.numero_voie_ban} ${r0.nom_rue_ban||''}`.trim() : (r0.nom_rue_ban || s.addr.split(/\s\d{5}\s/)[0]);
+    s.city = [r0.code_postal_ban, r0.nom_commune_ban].filter(Boolean).join(' ');
+    s.last = r0[fld]; s.worst = s.recs.reduce((m,r)=>Math.max(m,worstIdx(r.etiquette_dpe)),-1);
+    s.n = s.recs.length;
+    return s;
+  });
+  S.stopByKey = new Map(S.stops.map(s=>[s.key,s]));
+  S.shown = 80;
+  renderMarkers(); renderList();
+  $('#cntTab').textContent = fmtN(S.stops.length);
+  const lq = S.lastQuery;
+  $('#status').innerHTML = lq ? `<b>${fmtN(rows.length)}</b> DPE · <b>${fmtN(S.stops.length)}</b> adresses · ${esc($('#dFrom').value?fmtD($('#dFrom').value):'…')} → ${esc($('#dTo').value?fmtD($('#dTo').value):'…')}` : 'Données ADEME · DPE logements';
+}
+['#sMin','#sMax','#yMin','#yMax','#energy','#precise','#hideDone'].forEach(s=>$(s).addEventListener('change',()=>{ if(S.records.length) applyClient(); }));
+
+/* =========================================================
+   Marqueurs
+   ========================================================= */
+const stCol = id => S.status[id] ? ST[S.status[id].s]?.c : null;
+function stopStatus(s){ const ss = s.recs.map(r=>S.status[r.id]?.s).filter(Boolean); if(!ss.length) return null; if(ss.length===s.recs.length || ss.includes('interesse')||ss.includes('rdv')) { for(const k of ['rdv','interesse','rappel','toque','absent','refus','inaccessible']) if(ss.includes(k)) return k; } return 'partiel'; }
+function renderMarkers(){
+  dpeLayer.clearLayers();
+  for(const s of S.stops){
+    const l = LABELS[s.worst] || 'D';
+    const st = stopStatus(s);
+    const ring = st && st!=='partiel' ? ST[st].c : st==='partiel' ? '#7c8a99' : '#ffffff';
+    const m = L.circleMarker(s.ll,{radius: Math.min(14, 6 + Math.sqrt(s.n)*1.6), fillColor: LCOL[l], fillOpacity: st && st!=='rappel' ? .45 : .95, color: ring, weight: st ? 3.5 : 1.5});
+    m.bindPopup(()=>popupHtml(s),{maxWidth:300});
+    m.on('popupopen',()=>{ const b = document.querySelector('.leaflet-popup [data-open]'); if(b) b.onclick=()=>openStop(s.key); const t=document.querySelector('.leaflet-popup [data-totour]'); if(t) t.onclick=()=>{ addToTour(s.key); map.closePopup(); }; });
+    m.addTo(dpeLayer); s.marker = m;
+  }
+}
+function popupHtml(s){
+  const r0 = s.recs[0];
+  return `<div class="ad">${esc(s.street)}</div><div class="sub">${esc(s.city)}</div>
+  <div class="minis">${s.recs.slice(0,12).map(r=>`<span class="mini${DARKTXT.has(r.etiquette_dpe)?' dk':''}" style="background:${LCOL[r.etiquette_dpe]||'#999'}">${esc(r.etiquette_dpe)}</span>`).join('')}${s.n>12?`<span class="sub">+${s.n-12}</span>`:''}</div>
+  <div class="sub" style="margin-top:6px">${s.n} DPE · dernier le ${esc(fmtD(s.last))} (${esc(relD(s.last))})<br>${esc(r0.type_batiment||'')} ${r0.surface_habitable_logement?'· '+fmtN(r0.surface_habitable_logement)+' m²':''} ${r0.annee_construction?'· '+r0.annee_construction:''}</div>
+  <div class="row" style="margin-top:10px"><button class="btn sm dark" data-open>Fiche détaillée</button><button class="btn sm" data-totour>+ Tournée</button></div>`;
+}
+
+/* =========================================================
+   Liste des résultats
+   ========================================================= */
+$$('#groupMode button').forEach(b=>b.onclick=()=>{ S.group=b.dataset.g; $$('#groupMode button').forEach(x=>x.setAttribute('aria-pressed',x===b)); S.shown=80; renderList(); });
+$('#sort').onchange = e => { S.sort = e.target.value; renderList(); };
+let qT; $('#q').oninput = () => { clearTimeout(qT); qT = setTimeout(()=>{ S.shown=80; renderList(); },180); };
+function refPoint(){ return S.zone==='circle'&&S.center ? S.center : S.start?.ll || [map.getCenter().lat,map.getCenter().lng]; }
+function renderList(){
+  const fld = $('#dField').value;
+  const q = $('#q').value.trim().toLowerCase();
+  // header: distribution + KPIs
+  const rows = S.filtered || [];
+  if(!S.records.length){
+    $('#listHead').innerHTML = '';
+    $('#list').innerHTML = `<div class="empty"><b>Aucune recherche pour l'instant</b>Définissez une zone, une période et des étiquettes dans l'onglet Recherche, puis lancez « Rechercher les DPE ».</div>`;
+    return;
+  }
+  const cnt = Object.fromEntries(LABELS.map(l=>[l,0])); rows.forEach(r=>{ if(cnt[r.etiquette_dpe]!=null) cnt[r.etiquette_dpe]++; });
+  const tot = rows.length || 1;
+  const done = rows.filter(r=>S.status[r.id]).length;
+  const last7 = rows.filter(r=>ageDays(r[fld])<=7).length;
+  $('#listHead').innerHTML = `
+    <div class="kpis"><div class="kpi"><b>${fmtN(rows.length)}</b><span>DPE</span></div><div class="kpi"><b>${fmtN(S.stops.length)}</b><span>adresses à visiter</span></div><div class="kpi"><b>${fmtN(last7)}</b><span>de moins de 7 jours</span></div></div>
+    <div class="dist">${LABELS.filter(l=>cnt[l]).map(l=>`<div style="flex:${cnt[l]};background:${LCOL[l]};${DARKTXT.has(l)?'color:#1b1b1b':''}" title="${l} : ${cnt[l]}">${cnt[l]/tot>.06?l+' '+cnt[l]:''}</div>`).join('')}</div>
+    <p class="hint" style="margin:0 0 12px">${fmtN(done)} DPE déjà prospectés dans cette sélection.</p>
+    <button class="btn pri cta" id="ctaTour">Créer ma tournée avec ces adresses →</button>`;
+  $('#ctaTour').onclick = () => { switchTab('tour'); buildTour(); };
+  const rp = refPoint();
+  let html = '', n = 0;
+  if(S.group==='addr'){
+    let st = S.stops;
+    if(q) st = st.filter(s=>(s.addr+' '+s.recs.map(r=>[r.numero_dpe,r.complement_adresse_logement,r.type_energie_principale_chauffage,r.type_generateur_chauffage_principal].join(' ')).join(' ')).toLowerCase().includes(q));
+    st = st.slice().sort({date:(a,b)=>String(b.last).localeCompare(String(a.last)), worst:(a,b)=>b.worst-a.worst||String(b.last).localeCompare(String(a.last)), dist:(a,b)=>hav(rp,a.ll)-hav(rp,b.ll), doors:(a,b)=>b.n-a.n, addr:(a,b)=>a.addr.localeCompare(b.addr,'fr',{numeric:true})}[S.sort]);
+    n = st.length;
+    html = st.slice(0,S.shown).map(s=>{
+      const r0 = s.recs[0], l = LABELS[s.worst]; const sst = stopStatus(s);
+      const inTour = S.tour && S.tour.stops.some(x=>x.key===s.key);
+      return `<div class="item${S.selStop===s.key?' sel':''}" data-k="${esc(s.key)}">
+        <span class="badge${DARKTXT.has(l)?' dk':''}" style="background:${LCOL[l]||'#999'}">${esc(l||'?')}${s.n>1?`<em>${s.n}</em>`:''}</span>
+        <div><div class="ad">${esc(s.street)}</div><div class="sub">${esc(s.city)}${r0.complement_adresse_logement && s.n===1?' · '+esc(r0.complement_adresse_logement):''}</div>
+          ${s.n>1?`<div class="minis">${s.recs.slice(0,14).map(r=>`<span class="mini${DARKTXT.has(r.etiquette_dpe)?' dk':''}" style="background:${LCOL[r.etiquette_dpe]||'#999'}">${esc(r.etiquette_dpe)}</span>`).join('')}</div>`:''}
+          <div class="meta">${r0.type_batiment?`<span>${esc(cap(r0.type_batiment))}</span>`:''}${r0.surface_habitable_logement?`<span>${fmtN(r0.surface_habitable_logement)} m²</span>`:''}${r0.annee_construction?`<span>${r0.annee_construction}</span>`:r0.periode_construction?`<span>${esc(r0.periode_construction)}</span>`:''}${r0.type_energie_principale_chauffage?`<span>${esc(r0.type_energie_principale_chauffage)}</span>`:''}${S.sort==='dist'?`<span>${fmtKm(hav(rp,s.ll))}</span>`:''}</div>
+          ${sst?`<span class="st" style="--c:${sst==='partiel'?'#7c8a99':ST[sst].c}">${sst==='partiel'?'En partie prospecté':ST[sst].l}</span>`:''}${inTour?'<span class="st" style="--c:var(--ink);margin-left:4px">Dans la tournée</span>':''}
+        </div>
+        <div class="date">${esc(fmtD(s.last))}<small>${esc(relD(s.last))}</small></div></div>`;
+    }).join('');
+  } else {
+    let rr = rows;
+    if(q) rr = rr.filter(r=>[r.adresse_ban,r.numero_dpe,r.complement_adresse_logement,r.type_energie_principale_chauffage,r.type_generateur_chauffage_principal].join(' ').toLowerCase().includes(q));
+    rr = rr.slice().sort({date:(a,b)=>String(b[fld]).localeCompare(String(a[fld])), worst:(a,b)=>worstIdx(b.etiquette_dpe)-worstIdx(a.etiquette_dpe), dist:(a,b)=>hav(rp,a.ll)-hav(rp,b.ll), doors:(a,b)=>0, addr:(a,b)=>String(a.adresse_ban).localeCompare(String(b.adresse_ban),'fr',{numeric:true})}[S.sort]);
+    n = rr.length;
+    html = rr.slice(0,S.shown).map(r=>{ const s=S.status[r.id];
+      return `<div class="item" data-k="${esc(stopKey(r))}" data-id="${esc(r.id)}">
+        ${labBadge(r.etiquette_dpe)}
+        <div><div class="ad">${esc(r.adresse_ban||r.adresse_brut)}</div><div class="sub">${esc(r.complement_adresse_logement||'')}</div>
+        <div class="meta">${gesMini(r.etiquette_ges)}${r.type_batiment?`<span>${esc(cap(r.type_batiment))}</span>`:''}${r.surface_habitable_logement?`<span>${fmtN(r.surface_habitable_logement)} m²</span>`:''}${r.annee_construction?`<span>${r.annee_construction}</span>`:''}${r.conso_5_usages_par_m2_ep?`<span>${fmtN(r.conso_5_usages_par_m2_ep)} kWh/m²/an</span>`:''}<span style="font-family:var(--mono)">${esc(r.numero_dpe||'')}</span></div>
+        ${s?`<span class="st" style="--c:${ST[s.s]?.c}">${esc(ST[s.s]?.l)}</span>`:''}</div>
+        <div class="date">${esc(fmtD(r[fld]))}<small>${esc(relD(r[fld]))}</small></div></div>`; }).join('');
+  }
+  $('#list').innerHTML = (html || `<div class="empty"><b>Aucun résultat</b>Élargissez la zone, la période ou les étiquettes.</div>`) + (n>S.shown?`<button class="btn more-btn" id="moreList">Afficher plus (${fmtN(n-S.shown)} restants)</button>`:'');
+  $$('#list .item').forEach(el=>el.onclick=()=>openStop(el.dataset.k, el.dataset.id));
+  const mb = $('#moreList'); if(mb) mb.onclick = () => { S.shown += 150; renderList(); };
+}
+const cap = s => s ? s.charAt(0).toUpperCase()+s.slice(1) : '';
+
+/* =========================================================
+   Fiche détaillée (drawer)
+   ========================================================= */
+function statusButtons(id){
+  const cur = S.status[id]?.s;
+  return `<div class="stbtns" data-id="${esc(id)}">${Object.entries(ST).map(([k,v])=>`<button data-s="${k}" style="--c:${v.c}" aria-pressed="${cur===k}">${v.l}</button>`).join('')}</div>`;
+}
+function logementHtml(r, full){
+  const st = S.status[r.id] || {};
+  const kv = [
+    ['N° DPE', r.numero_dpe], ['Établi le', fmtD(r.date_etablissement_dpe)+' ('+relD(r.date_etablissement_dpe)+')'], ['Visite diagnostiqueur', fmtD(r.date_visite_diagnostiqueur)], ['Valide jusqu\'au', fmtD(r.date_fin_validite_dpe)],
+    ['Logement', [cap(r.type_batiment), r.surface_habitable_logement?fmtN(r.surface_habitable_logement)+' m²':null, r.numero_etage_appartement!=null&&r.type_batiment==='appartement'?'étage '+r.numero_etage_appartement:null].filter(Boolean).join(' · ')],
+    ['Complément d\'adresse', r.complement_adresse_logement], ['Bâtiment', r.complement_adresse_batiment],
+    ['Construction', r.annee_construction || r.periode_construction], ['Immeuble', r.nombre_appartement>1 ? `${r.nombre_appartement} logements${r.surface_habitable_immeuble?' · '+fmtN(r.surface_habitable_immeuble)+' m²':''}` : null],
+    ['Consommation', r.conso_5_usages_par_m2_ep!=null ? fmtN(r.conso_5_usages_par_m2_ep)+' kWh/m²/an (énergie primaire)' : null], ['Émissions', r.emission_ges_5_usages_par_m2!=null ? fmtN(r.emission_ges_5_usages_par_m2)+' kg CO₂/m²/an' : null],
+    ['Facture estimée', r.cout_total_5_usages!=null ? fmtN(r.cout_total_5_usages)+' €/an' + (r.cout_chauffage!=null?` (chauffage ${fmtN(r.cout_chauffage)} €)`:'') : null],
+    ['Chauffage', [r.type_energie_principale_chauffage, r.type_generateur_chauffage_principal, r.type_installation_chauffage].filter(Boolean).join(' · ')],
+    ['Eau chaude', r.type_energie_principale_ecs], ['Ventilation', r.type_ventilation],
+    ['Isolation globale', r.qualite_isolation_enveloppe], ['Murs', r.qualite_isolation_murs], ['Menuiseries', r.qualite_isolation_menuiseries], ['Plancher bas', r.qualite_isolation_plancher_bas], ['Toiture / plancher haut', r.qualite_isolation_plancher_haut_toit_terrasse],
+    ['Méthode', r.methode_application_dpe], ['Adresse saisie', r.adresse_brut], ['Géocodage', r.statut_geocodage ? `${r.statut_geocodage}${r.score_ban!=null?' (score '+fmtN(r.score_ban,2)+')':''}` : null], ['Base', r._ds==='neuf'?'Logements neufs':'Logements existants']
+  ].filter(([,v])=>v!=null && v!=='');
+  return `<div class="logement" data-id="${esc(r.id)}">
+    <div class="lhead">${labBadge(r.etiquette_dpe)}<div style="flex:1"><div class="ad">${esc(r.complement_adresse_logement || cap(r.type_batiment) || 'Logement')}</div><div class="sub">DPE du ${esc(fmtD(r.date_etablissement_dpe))} · ${gesMini(r.etiquette_ges)}</div></div></div>
+    ${statusButtons(r.id)}
+    <label class="fld" style="margin-top:8px">Notes (nom, téléphone, suite à donner…)<textarea data-note="${esc(r.id)}" placeholder="Ex : M. Martin, rappeler samedi, intéressé par une estimation">${esc(st.note||'')}</textarea></label>
+    ${st.h&&st.h.length?`<div class="hist">${st.h.slice(-4).map(h=>`${new Date(h.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ST[h.s]?.l||h.s)}`).join('<br>')}</div>`:''}
+    ${full?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:13.5px;padding:6px 0">Toutes les informations du DPE</summary><dl class="kv">${kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${r.numero_dpe?`<p style="margin:10px 0 0"><a href="https://observatoire-dpe-audit.ademe.fr/afficher-dpe/${encodeURIComponent(r.numero_dpe)}" target="_blank" rel="noopener">Ouvrir le DPE complet sur l'observatoire ADEME ↗</a></p>`:''}</details>`:''}
+  </div>`;
+}
+function bindLogements(root, after){
+  root.querySelectorAll('.stbtns').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; setStatus(g.dataset.id, b.dataset.s); g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', S.status[g.dataset.id]?.s===x.dataset.s)); after&&after(); });
+  root.querySelectorAll('textarea[data-note]').forEach(t=>t.oninput=()=>{ const id=t.dataset.note; const s=S.status[id]||{s:null,h:[]}; s.note=t.value; s.u=Date.now(); const r=S.byId.get(id)||findRecord(id); if(r){ s.a=r.adresse_ban||r.adresse_brut; s.c=r.complement_adresse_logement||''; s.l=r.etiquette_dpe; s.d=r.date_etablissement_dpe; s.ll=r.ll; } S.status[id]=s; if(!s.s && !s.note) delete S.status[id]; clearTimeout(t._t); t._t=setTimeout(()=>{ saveStatus(); renderTrack(); },400); });
+}
+function setStatus(id, s, batch){
+  const cur = S.status[id] || {h:[]};
+  if(cur.s===s){ cur.s=null; } else { cur.s=s; cur.h=(cur.h||[]).concat({t:Date.now(), s}); }
+  cur.u = Date.now();
+  const r = S.byId.get(id) || findRecord(id);
+  if(r){ cur.a = r.adresse_ban || r.adresse_brut; cur.c = r.complement_adresse_logement || ''; cur.l = r.etiquette_dpe; cur.d = r.date_etablissement_dpe; cur.ll = r.ll; }
+  if(!cur.s && !cur.note) delete S.status[id]; else S.status[id] = cur;
+  if(batch) return;
+  saveStatus(); renderMarkers(); renderList(); renderTrack(); if(S.tour && !$('#field').classList.contains('on')) renderTour(false);
+  if(cur.s) toast(`${ST[s].l} · enregistré`, 1400);
+}
+function findRecord(id){ if(S.tour) for(const s of S.tour.stops) for(const r of s.recs) if(r.id===id) return r; return null; }
+function openStop(key, focusId){
+  const s = S.stopByKey?.get(key) || S.tour?.stops.find(x=>x.key===key);
+  if(!s) return;
+  S.selStop = key;
+  $('#dTitle').textContent = s.street; $('#dSub').textContent = `${s.city} · ${s.n} DPE · dernier ${relD(s.last)}`;
+  const inTour = S.tour && S.tour.stops.some(x=>x.key===key);
+  $('#dBody').innerHTML = `<div class="row" style="margin-bottom:14px"><a class="btn sm dark" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=${SPEED[S.travel].gm}">Itinéraire ↗</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Street View ↗</a><button class="btn sm" id="dTour">${inTour?'Retirer de la tournée':(S.pins||[]).includes(key)?'Épinglée pour la tournée ✓':'+ Ajouter à la tournée'}</button></div>`
+    + s.recs.map(r=>logementHtml(r,true)).join('');
+  bindLogements($('#dBody'));
+  $('#dTour').onclick = () => { inTour ? removeFromTour(key) : addToTour(key); openStop(key); };
+  $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden','false');
+  if(focusId){ const el = $('#dBody').querySelector(`[data-id="${CSS.escape(focusId)}"]`); if(el){ el.scrollIntoView({block:'start'}); el.style.borderColor='var(--ink)'; } }
+  map.setView(s.ll, Math.max(map.getZoom(),17), {animate:true});
+  renderList();
+}
+function closeDrawer(){ $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#drawer').setAttribute('aria-hidden','true'); }
+$('#dClose').onclick = closeDrawer; $('#scrim').onclick = closeDrawer;
+addEventListener('keydown', e => { if(e.key==='Escape'){ if($('#field').classList.contains('on')) closeField(); else closeDrawer(); } });
+
+/* =========================================================
+   Tournée
+   ========================================================= */
+const BUD = [30,60,90,120,180,240,360];
+$('#budgetPresets').innerHTML = BUD.map(m=>`<button class="chip" data-m="${m}">${fmtDur(m)}</button>`).join('');
+$$('#budgetPresets button').forEach(b=>b.onclick=()=>{ $('#budget').value=b.dataset.m; onBudget(); });
+function onBudget(){ const v=+$('#budget').value; $('#budgetVal').textContent=fmtDur(v); $$('#budgetPresets button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===v)); savePrefs(); }
+$('#budget').oninput = onBudget; onBudget();
+{ const d=new Date(); d.setMinutes(Math.ceil(d.getMinutes()/15)*15); $('#startTime').value = pad(d.getHours()%24)+':'+pad(d.getMinutes()%60); }
+$('#startTime').addEventListener('change', e => { e.target.dataset.touched = 1; if(S.tour){ S.tour.startTime = e.target.value; store.set('lastTour',S.tour); renderTour(false); } });
+if(prefs.cap) $('#cap').value = prefs.cap;
+$('#cap').addEventListener('change', savePrefs);
+$('#onlyTour').addEventListener('change', () => syncLayers());
+function syncLayers(){ const hide = (S.tour && $('#onlyTour').checked) || $('#field').classList.contains('on'); if(hide) map.removeLayer(dpeLayer); else if(!map.hasLayer(dpeLayer)) dpeLayer.addTo(map); }
+const segSet = (sel, attr, val) => $$(sel+' button').forEach(b=>b.setAttribute('aria-pressed', b.dataset[attr]===val));
+$$('#travel button').forEach(b=>b.onclick=()=>{ S.travel=b.dataset.m; segSet('#travel','m',S.travel); savePrefs(); });
+$$('#prio button').forEach(b=>b.onclick=()=>{ S.prio=b.dataset.p; segSet('#prio','p',S.prio); savePrefs(); });
+segSet('#travel','m',S.travel); segSet('#prio','p',S.prio);
+$$('#startMode button').forEach(b=>b.onclick=()=>{
+  S.startMode=b.dataset.s; segSet('#startMode','s',S.startMode);
+  if(S.startMode==='center'){ S.start=null; renderStart(); }
+  if(S.startMode==='gps'){ $('#startInfo').textContent='Localisation…'; geoloc().then(ll=>{ S.start={ll,label:'Ma position'}; renderStart(); }).catch(e=>{ toast(e.message); $('#startInfo').textContent=e.message; }); }
+  if(S.startMode==='pick'){ setMapMode('start','Cliquez sur la carte pour fixer le départ'); }
+});
+autocomplete($('#startAddr'), $('#startList'), q=>geocode(q), it=>{ S.start={ll:it.ll,label:it.label}; S.startMode='addr'; segSet('#startMode','s','none'); renderStart(); });
+function zoneCenter(){
+  if(S.zone==='circle' && S.center) return S.center;
+  if(S.zone==='poly' && S.poly) return [S.poly.reduce((a,p)=>a+p[0],0)/S.poly.length, S.poly.reduce((a,p)=>a+p[1],0)/S.poly.length];
+  if(S.zone==='commune' && S.commune?.centre) return S.commune.centre;
+  if(S.stops.length) return [S.stops.reduce((a,s)=>a+s.ll[0],0)/S.stops.length, S.stops.reduce((a,s)=>a+s.ll[1],0)/S.stops.length];
+  const c = map.getCenter(); return [c.lat,c.lng];
+}
+function getStart(){ return S.start || {ll:zoneCenter(), label: S.zone==='circle'&&S.centerLabel ? S.centerLabel : 'Centre de la zone'}; }
+function renderStart(){ const s=getStart(); $('#startInfo').textContent = 'Départ : ' + s.label; }
+renderStart();
+
+const visitMin = (n, per, cap) => Math.min(n*per, Math.max(per, cap||9999));
+function travelMin(a,b){ const sp=SPEED[S.travel]; return hav(a,b)*sp.k/(sp.v*1000/60); }
+function stopScore(s, startLL){
+  const fld = $('#dField').value;
+  const rec = Math.max(...s.recs.map(r=>Math.exp(-ageDays(r[fld])/21)));
+  const worst = s.worst/6;
+  const doors = s.n;
+  switch(S.prio){
+    case 'worst': return (0.3+worst*2) * (1+Math.log2(doors)) + rec*.3;
+    case 'doors': return doors + rec*.5;
+    case 'near': return 1 + rec*.2;
+    default: return (0.2+rec*2) * (1+Math.log2(doors)*.6) + worst*.3;
+  }
+}
+function routeTime(seq, start, loop, per){
+  let t = 0, prev = start; const sp = SPEED[S.travel];
+  for(const s of seq){ t += travelMin(prev, s.ll) + visitMin(s.n,per,S.cap) + (sp.extra||0); prev = s.ll; }
+  if(loop && seq.length) t += travelMin(prev, start);
+  return t;
+}
+function twoOpt(seq, start, loop){
+  const pts = [start, ...seq.map(s=>s.ll)]; if(loop) pts.push(start);
+  const d = (i,j)=>hav(pts[i],pts[j]);
+  let improved = true, guard = 0;
+  const n = seq.length;
+  while(improved && guard++ < 60){
+    improved = false;
+    for(let i=1;i<n;i++){
+      for(let k=i+1;k<=n;k++){
+        const a=i-1, b=i, c=k, e=k+1;
+        const before = d(a,b) + (e<pts.length ? d(c,e) : 0);
+        const after = d(a,c) + (e<pts.length ? d(b,e) : 0);
+        if(after + 0.5 < before){
+          const rev = pts.slice(b,c+1).reverse(); pts.splice(b, c-b+1, ...rev);
+          const rs = seq.slice(b-1,c).reverse(); seq.splice(b-1, c-b+1, ...rs);
+          improved = true;
+        }
+      }
+    }
+  }
+  return seq;
+}
+function buildTour(){
+  if(!S.stops.length){ $('#tourOut').innerHTML = `<div class="note err">Lancez d'abord une recherche de DPE.</div>`; return; }
+  const budget = +$('#budget').value, per = Math.max(0.5, +$('#perDoor').value || 4), loop = $('#loop').checked, skip = $('#skipDone').checked;
+  S.cap = Math.max(per, +$('#cap').value || 20);
+  if(!$('#startTime').dataset.touched){ const d=new Date(); d.setMinutes(Math.ceil(d.getMinutes()/5)*5); $('#startTime').value = pad(d.getHours()%24)+':'+pad(d.getMinutes()%60); }
+  const st = getStart(); const start = st.ll;
+  let cands = S.stops.filter(s=> !skip || s.recs.some(r=>{ const x=S.status[r.id]; return !x || !x.s || x.s==='rappel'; }));
+  if(skip) cands = cands.map(s=>{ const recs = s.recs.filter(r=>{ const x=S.status[r.id]; return !x || !x.s || x.s==='rappel'; }); return recs.length===s.recs.length ? s : {...s, recs, n:recs.length}; });
+  const pinned = new Set((S.pins||[]));
+  cands = cands.map(s=>({s, d:hav(start,s.ll)})).sort((a,b)=>a.d-b.d).slice(0,600).map(x=>x.s);
+  const score = new Map(cands.map(s=>[s.key, stopScore(s,start)]));
+  let seq = cands.filter(s=>pinned.has(s.key));
+  let pool = cands.filter(s=>!pinned.has(s.key));
+  const sp = SPEED[S.travel];
+  const insertBest = () => {
+    let best=null;
+    const pts = [start, ...seq.map(s=>s.ll)];
+    const cur = routeTime(seq,start,loop,per);
+    for(const c of pool){
+      const visit = visitMin(c.n,per,S.cap) + (sp.extra||0);
+      let bestPos=-1, bestDelta=Infinity;
+      for(let i=0;i<=seq.length;i++){
+        const a = pts[i], b = i<seq.length ? pts[i+1] : (loop ? start : null);
+        const delta = travelMin(a,c.ll) + (b ? travelMin(c.ll,b) - travelMin(a,b) : 0);
+        if(delta < bestDelta){ bestDelta = delta; bestPos = i; }
+      }
+      const total = cur + bestDelta + visit;
+      if(total > budget) continue;
+      const ratio = score.get(c.key) / (bestDelta + visit + 0.5);
+      if(!best || ratio > best.ratio) best = {c, pos:bestPos, ratio};
+    }
+    if(!best) return false;
+    seq.splice(best.pos, 0, best.c); pool = pool.filter(x=>x!==best.c); return true;
+  };
+  let guard = 0;
+  for(let pass=0; pass<3; pass++){
+    while(guard++ < 400 && insertBest()){}
+    if(seq.length>2) twoOpt(seq, start, loop);
+  }
+  if(!seq.length){ $('#tourOut').innerHTML = `<div class="note err">Aucune adresse atteignable dans le temps imparti. Augmentez le temps disponible ou rapprochez le départ.</div>`; return; }
+  S.tour = {id: Date.now(), name: '', created: new Date().toISOString(), start: st, travel: S.travel, per, cap: S.cap, loop, budget, startTime: $('#startTime').value, stops: seq.map(s=>({key:s.key, ll:s.ll, addr:s.addr, street:s.street, city:s.city, n:s.n, last:s.last, worst:s.worst, recs:s.recs})), osrm:null};
+  S.fieldIdx = 0;
+  store.set('lastTour', S.tour);
+  renderTour(true);
+  setTimeout(()=>{ const sm=$('#tourOut .sum'); if(sm) sm.scrollIntoView({behavior:'smooth',block:innerWidth<=860?'center':'start'}); },60);
+  toast(`Tournée : ${seq.length} arrêts, ${seq.reduce((a,s)=>a+s.n,0)} logements`);
+}
+$('#build').onclick = buildTour;
+function addToTour(key){
+  const s = S.stopByKey.get(key); if(!s) return;
+  if(!S.tour){ S.pins = [...new Set([...(S.pins||[]), key])]; toast('Adresse épinglée : elle sera incluse à la prochaine génération'); renderList(); return; }
+  if(S.tour.stops.some(x=>x.key===key)) return;
+  // insertion la moins coûteuse
+  const pts = [S.tour.start.ll, ...S.tour.stops.map(x=>x.ll)]; let best=0, bd=Infinity;
+  for(let i=0;i<=S.tour.stops.length;i++){ const a=pts[i], b=pts[i+1]; const d = hav(a,s.ll) + (b?hav(s.ll,b)-hav(a,b):0); if(d<bd){ bd=d; best=i; } }
+  S.tour.stops.splice(best,0,{key:s.key, ll:s.ll, addr:s.addr, street:s.street, city:s.city, n:s.n, last:s.last, worst:s.worst, recs:s.recs});
+  S.tour.osrm = null; store.set('lastTour',S.tour); renderTour(false); renderList(); toast('Ajoutée à la tournée');
+}
+function removeFromTour(key){ if(!S.tour) return; S.tour.stops = S.tour.stops.filter(x=>x.key!==key); S.tour.osrm=null; store.set('lastTour',S.tour); renderTour(false); renderList(); }
+function tourTimes(t){
+  const sp = SPEED[t.travel]; let clock = 0, prev = t.start.ll, dist = 0, walk = 0, visit = 0;
+  const [hh,mm] = (t.startTime||'09:00').split(':').map(Number);
+  const out = t.stops.map((s,i)=>{
+    const legD = t.osrm?.legs?.[i] ? t.osrm.legs[i].distance : hav(prev,s.ll)*sp.k;
+    const legT = t.osrm?.legs?.[i] ? t.osrm.legs[i].duration/60 : hav(prev,s.ll)*sp.k/(sp.v*1000/60);
+    clock += legT; dist += legD; walk += legT;
+    const arr = clock; const v = visitMin(s.n,t.per,t.cap) + (sp.extra||0); clock += v; visit += v; prev = s.ll;
+    return {legD, legT, arr, dep: clock};
+  });
+  if(t.loop && t.stops.length){ const i=t.stops.length; const legD = t.osrm?.legs?.[i] ? t.osrm.legs[i].distance : hav(prev,t.start.ll)*sp.k; const legT = t.osrm?.legs?.[i] ? t.osrm.legs[i].duration/60 : legD/(sp.v*1000/60); clock+=legT; dist+=legD; walk+=legT; }
+  const clockAt = m => { const d = new Date(2000,0,1,hh,mm); d.setMinutes(d.getMinutes()+Math.round(m)); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+  return {legs: out, total: clock, dist, walk, visit, clockAt};
+}
+function renderTour(fit){
+  const t = S.tour; const box = $('#tourOut');
+  tourLayer.clearLayers();
+  $('#openField').disabled = !t || !t.stops.length;
+  $('#cntTour').textContent = t ? t.stops.length : '–';
+  if(!t){ box.innerHTML=''; return; }
+  const tt = tourTimes(t);
+  const doors = t.stops.reduce((a,s)=>a+s.n,0);
+  const doneDoors = t.stops.reduce((a,s)=>a+s.recs.filter(r=>S.status[r.id]?.s).length,0);
+  const over = tt.total > t.budget + 1;
+  box.innerHTML = `
+    <div class="sum"><div><b>${t.stops.length}</b><span>arrêts</span></div><div><b>${doors}</b><span>logements</span></div><div><b>${fmtKm(tt.dist)}</b><span>${SPEED[t.travel].l}</span></div>
+    <div><b>${fmtDur(tt.total)}</b><span>durée totale</span></div><div><b>${fmtDur(tt.walk)}</b><span>déplacements</span></div><div><b>${tt.clockAt(tt.total)}</b><span>fin prévue</span></div></div>
+    <div class="bar" title="Déplacements / visites / marge"><i style="width:${Math.min(100,tt.walk/Math.max(t.budget,tt.total)*100)}%;background:var(--slate)"></i><i style="width:${Math.min(100,tt.visit/Math.max(t.budget,tt.total)*100)}%;background:var(--red)"></i></div>
+    <p class="hint" style="margin:0">${t.osrm?'Temps calculés sur le réseau routier réel (OSRM).':'Temps estimés à vol d\'oiseau corrigé. Calculez l\'itinéraire réel pour plus de précision.'} ${over?'<b style="color:var(--red)">Dépasse le temps prévu de '+fmtDur(tt.total-t.budget)+'.</b>':`Marge : ${fmtDur(t.budget-tt.total)}.`} Avancement : ${doneDoors}/${doors} portes.</p>
+    <button class="btn dark big" id="startField" style="margin-top:12px">${doneDoors?'Reprendre sur le terrain →':'Démarrer sur le terrain →'}</button><div class="exports"><button class="btn" id="reopt">Réoptimiser l'ordre</button><button class="btn" id="osrm">${t.osrm?'Itinéraire réel ✓':'Itinéraire réel'}</button></div>
+    <ol class="stops">
+      <li class="stop"><span class="num" style="background:var(--red)">D</span><div><div class="ad">${esc(t.start.label)}</div><div class="sub">Départ</div></div><div class="eta">${esc(t.startTime||'')}</div></li>
+      ${t.stops.map((s,i)=>{ const L2 = tt.legs[i]; const done = s.recs.every(r=>S.status[r.id]?.s); const l=LABELS[s.worst];
+        return `<li class="leg">↓ ${fmtKm(L2.legD)} · ${fmtDur(L2.legT)}</li>
+        <li class="stop${done?' done':''}" data-k="${esc(s.key)}"><span class="num">${i+1}</span>
+          <div><div class="ad">${esc(s.street)}</div><div class="sub">${esc(s.city)} · ${s.n} logement${s.n>1?'s':''} · DPE ${esc(relD(s.last))}</div>
+            <div class="minis">${s.recs.slice(0,12).map(r=>{ const x=S.status[r.id]; return `<span class="mini${DARKTXT.has(r.etiquette_dpe)?' dk':''}" style="background:${LCOL[r.etiquette_dpe]||'#999'};${x?.s?'outline:2px solid '+ST[x.s].c+';outline-offset:1px':''}">${esc(r.etiquette_dpe)}</span>`; }).join('')}</div>
+            <div class="ord"><button data-up="${i}" aria-label="Monter">↑</button><button data-down="${i}" aria-label="Descendre">↓</button><button data-rm="${i}" aria-label="Retirer">×</button><button data-go="${i}" style="width:auto;padding:0 10px">Ouvrir</button></div></div>
+          <div class="eta">${tt.clockAt(L2.arr)}<small>${fmtDur(visitMin(s.n,t.per,t.cap))} sur place</small></div></li>`; }).join('')}
+      ${t.loop?`<li class="leg">↓ retour</li><li class="stop"><span class="num" style="background:var(--red)">A</span><div><div class="ad">Retour au départ</div></div><div class="eta">${tt.clockAt(tt.total)}</div></li>`:''}
+    </ol>
+    <h2>Exporter la tournée</h2>
+    <div class="exports">
+      <button class="btn" id="expCsv">Feuille de route CSV</button>
+      <button class="btn" id="copyTxt">Copier le texte</button>
+      <button class="btn" id="saveTour">Enregistrer la tournée</button>
+      <button class="btn" id="printTour">Imprimer</button>
+    </div>
+    <h2>Ouvrir dans Google Maps <span>${Math.ceil(t.stops.length/9)} tronçon${t.stops.length>9?'s':''}</span></h2>
+    <div class="gm">${gmLinks(t).map((u,i,a)=>`<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">${a.length>1?`Tronçon ${i+1} · arrêts ${u.from}–${u.to}`:`Toute la tournée (${t.stops.length} arrêts)`} ↗</a>`).join('')}</div>
+    <p class="hint">Google Maps accepte 9 étapes par lien : la tournée est découpée automatiquement.</p>`;
+  // map
+  const pts = [t.start.ll, ...t.stops.map(s=>s.ll)]; if(t.loop) pts.push(t.start.ll);
+  const line = t.osrm?.geometry ? t.osrm.geometry : pts;
+  L.polyline(line,{color:'#121212',weight:4,opacity:.75,dashArray:t.osrm?null:'8 7'}).addTo(tourLayer);
+  L.marker(t.start.ll,{icon:L.divIcon({className:'',html:'<div class="pin start">D</div>',iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:1000}).addTo(tourLayer).bindTooltip('Départ : '+esc(t.start.label));
+  const fOn = $('#field').classList.contains('on');
+  t.stops.forEach((s,i)=>{ const done=s.recs.every(r=>S.status[r.id]?.s); const cur = fOn && i===S.fieldIdx; L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div class="pin${cur?' cur':done?' done':''}">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:cur?1100:900}).addTo(tourLayer).on('click',()=>{ if($('#field').classList.contains('on')){ S.fieldIdx=i; renderField(); } else openStop(s.key); }); });
+  syncLayers();
+  if(fit) map.fitBounds(L.latLngBounds(pts),{padding:[30,30]});
+  // bind
+  $('#startField').onclick = () => openField(firstTodo());
+  $('#osrm').onclick = fetchOSRM;
+  $('#reopt').onclick = () => { if(t.stops.length>2){ twoOpt(t.stops, t.start.ll, t.loop); t.osrm=null; store.set('lastTour',t); renderTour(true); toast('Ordre de passage réoptimisé'); } };
+  $('#expCsv').onclick = () => exportTourCsv(t);
+  $('#copyTxt').onclick = () => copy(tourText(t));
+  $('#saveTour').onclick = saveTour;
+  $('#printTour').onclick = () => { try{ window.print(); }catch(e){ toast('Impression indisponible ici'); } };
+  box.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>moveStop(+b.dataset.up,-1));
+  box.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>moveStop(+b.dataset.down,1));
+  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ t.stops.splice(+b.dataset.rm,1); t.osrm=null; store.set('lastTour',t); renderTour(false); renderList(); });
+  box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>openStop(t.stops[+b.dataset.go].key));
+}
+function moveStop(i,d){ const t=S.tour; const j=i+d; if(j<0||j>=t.stops.length) return; [t.stops[i],t.stops[j]]=[t.stops[j],t.stops[i]]; t.osrm=null; store.set('lastTour',t); renderTour(false); }
+function gmLinks(t){
+  const mode = SPEED[t.travel].gm; const out = [];
+  const pts = t.stops.map(s=>s.ll); let origin = t.start.ll, i = 0;
+  while(i < pts.length){
+    const chunk = pts.slice(i, i+9); const dest = chunk[chunk.length-1]; const way = chunk.slice(0,-1);
+    out.push({from:i+1, to:i+chunk.length, url:`https://www.google.com/maps/dir/?api=1&origin=${origin.join(',')}&destination=${dest.join(',')}${way.length?'&waypoints='+encodeURIComponent(way.map(p=>p.join(',')).join('|')):''}&travelmode=${mode}`});
+    origin = dest; i += 9;
+  }
+  return out;
+}
+async function fetchOSRM(){
+  const t = S.tour; const sp = SPEED[t.travel];
+  const pts = [t.start.ll, ...t.stops.map(s=>s.ll)]; if(t.loop) pts.push(t.start.ll);
+  if(pts.length>100){ toast('Trop d\'arrêts pour le calcul réel (100 max)'); return; }
+  const b = $('#osrm'); b.disabled = true; b.textContent = 'Calcul…';
+  try{
+    const r = await fetch(`https://routing.openstreetmap.de/${sp.osrm}/${pts.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';')}?overview=full&geometries=geojson&steps=false`);
+    const j = await r.json();
+    if(j.code!=='Ok') throw new Error(j.message||'échec');
+    const rt = j.routes[0];
+    t.osrm = {legs: rt.legs.map(l=>({distance:l.distance, duration:l.duration})), geometry: rt.geometry.coordinates.map(c=>[c[1],c[0]])};
+    store.set('lastTour', t); renderTour(false); toast('Itinéraire réel calculé');
+  }catch(e){ toast('Service d\'itinéraire indisponible, estimation conservée'); b.disabled=false; b.textContent='Réessayer l\'itinéraire réel'; }
+}
+const csvCell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+function exportTourCsv(t){
+  const tt = tourTimes(t);
+  const head = ['Ordre','Heure prévue','Adresse','Complément logement','Étiquette DPE','Étiquette GES','Date DPE','Type','Surface m²','Année construction','Chauffage','Conso kWh/m²/an','N° DPE','Latitude','Longitude','Statut','Notes'];
+  const rows = [];
+  t.stops.forEach((s,i)=>s.recs.forEach(r=>{ const x=S.status[r.id]||{}; rows.push([i+1, tt.clockAt(tt.legs[i].arr), r.adresse_ban||r.adresse_brut, r.complement_adresse_logement, r.etiquette_dpe, r.etiquette_ges, r.date_etablissement_dpe, r.type_batiment, r.surface_habitable_logement, r.annee_construction||r.periode_construction, r.type_energie_principale_chauffage, r.conso_5_usages_par_m2_ep, r.numero_dpe, s.ll[0], s.ll[1], ST[x.s]?.l||'', x.note||'']); }));
+  dl(`tournee-dpe-${iso(today())}.csv`, '﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+}
+function tourText(t){
+  const tt = tourTimes(t);
+  return `Tournée DPE · ${t.stops.length} arrêts · ${fmtDur(tt.total)} · ${fmtKm(tt.dist)} ${SPEED[t.travel].l}\nDépart ${t.startTime} : ${t.start.label}\n\n` +
+    t.stops.map((s,i)=>`${i+1}. ${tt.clockAt(tt.legs[i].arr)} · ${s.addr}\n   ${s.recs.map(r=>`DPE ${r.etiquette_dpe} du ${fmtD(r.date_etablissement_dpe)}${r.complement_adresse_logement?' · '+r.complement_adresse_logement:''}`).join('\n   ')}`).join('\n') +
+    `\n\nGoogle Maps :\n${gmLinks(t).map(u=>u.url).join('\n')}`;
+}
+function saveTour(){
+  const t = S.tour; const name = `${t.stops[0]?.city || 'Tournée'} · ${new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})} · ${t.stops.length} arrêts`;
+  t.name = name; S.tours = [{...t, osrm:null}, ...S.tours.filter(x=>x.id!==t.id)].slice(0,30);
+  store.set('tours', S.tours); renderSaved(); toast('Tournée enregistrée');
+}
+function renderSaved(){
+  $('#savedTours').innerHTML = S.tours.length ? S.tours.map((t,i)=>{ const doors=t.stops.reduce((a,s)=>a+s.n,0), done=t.stops.reduce((a,s)=>a+s.recs.filter(r=>S.status[r.id]?.s).length,0);
+    return `<div class="saved"><div><div class="ad">${esc(t.name)}</div><div class="sub">${doors} logements · ${done} traités · ${SPEED[t.travel].l}</div></div><div class="row" style="flex:none"><button class="btn sm" data-load="${i}">Ouvrir</button><button class="btn sm" data-del="${i}" aria-label="Supprimer">×</button></div></div>`; }).join('')
+    : '<p class="hint">Aucune tournée enregistrée. Générez une tournée puis « Enregistrer la tournée ».</p>';
+  $$('#savedTours [data-load]').forEach(b=>b.onclick=()=>{ S.tour = JSON.parse(JSON.stringify(S.tours[+b.dataset.load])); store.set('lastTour',S.tour); renderTour(true); });
+  $$('#savedTours [data-del]').forEach(b=>b.onclick=()=>{ S.tours.splice(+b.dataset.del,1); store.set('tours',S.tours); renderSaved(); });
+}
+
+/* =========================================================
+   Mode terrain
+   ========================================================= */
+function firstTodo(){ const t=S.tour; if(!t) return 0; const i = t.stops.findIndex(s=>s.recs.some(r=>!S.status[r.id]?.s)); return i<0?0:i; }
+function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860) scrollTo({top:0}); syncLayers(); renderField(); setTimeout(()=>map.invalidateSize(),50); }
+function closeField(){ $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); }
+$('#openField').onclick = () => openField(firstTodo());
+$('#fClose').onclick = closeField;
+$('#fPrev').onclick = () => { if(S.fieldIdx>0){ S.fieldIdx--; renderField(); $('#fBody').scrollTop=0; } };
+$('#fNext').onclick = () => { if(S.fieldIdx<S.tour.stops.length-1){ S.fieldIdx++; renderField(); $('#fBody').scrollTop=0; } else { renderRecap(); } };
+function renderRecap(){
+  const t = S.tour; const all = t.stops.flatMap(s=>s.recs); const cnt = {}; all.forEach(r=>{ const k=S.status[r.id]?.s||'_'; cnt[k]=(cnt[k]||0)+1; });
+  $('#fPos').textContent = 'Bilan de la tournée'; $('#fEta').textContent = `${all.length-(cnt._||0)}/${all.length} portes faites`;
+  $('#fBody').innerHTML = `<h3>Tournée terminée</h3><p class="sub">${t.stops.length} arrêts · ${all.length} logements</p>
+    <div class="recap">${Object.entries(ST).map(([k,v])=>`<div class="stbox" style="--c:${v.c}"><b>${cnt[k]||0}</b><span>${v.l}</span></div>`).join('')}<div class="stbox" style="--c:#bbb"><b>${cnt._||0}</b><span>Non faites</span></div></div>
+    ${(cnt._||0)?'<button class="btn dark big" id="fBack" style="margin-top:4px">Aller à la première porte non faite</button>':''}
+    <button class="btn big" id="fCsv" style="margin-top:8px">Exporter le bilan (CSV)</button>
+    <p class="hint">Les portes « À rappeler » et non faites seront reproposées dans la prochaine tournée.</p>`;
+  const b = $('#fBack'); if(b) b.onclick = () => { S.fieldIdx = firstTodo(); renderField(); };
+  $('#fCsv').onclick = () => exportTourCsv(t);
+}
+function renderField(){
+  const t = S.tour, i = S.fieldIdx, s = t.stops[i]; const tt = tourTimes(t);
+  const doors = t.stops.reduce((a,x)=>a+x.n,0), done = t.stops.reduce((a,x)=>a+x.recs.filter(r=>S.status[r.id]?.s).length,0);
+  $('#fPos').textContent = `Arrêt ${i+1} / ${t.stops.length}`;
+  $('#fEta').textContent = `prévu ${tt.clockAt(tt.legs[i].arr)} · ${done}/${doors} portes faites`;
+  $('#fBar').style.width = (done/doors*100)+'%';
+  $('#fNav').href = `https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=${SPEED[t.travel].gm}`;
+  const next = t.stops[i+1];
+  const allDone = s.recs.every(r=>S.status[r.id]?.s);
+  map.setView(s.ll, Math.max(map.getZoom(),17), {animate:true});
+  renderTour(false);
+  $('#fNext').textContent = i===t.stops.length-1 ? 'Bilan →' : 'Suiv. →';
+  $('#fBody').innerHTML = `${allDone?`<div class="donebar"><span>Adresse terminée</span><button class="btn sm" id="fGo">${next?'Arrêt suivant →':'Voir le bilan →'}</button></div>`:''}
+    <div class="sub">${esc(s.city)}</div><h3>${esc(s.street)}</h3>
+    <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} avec DPE · le plus récent ${esc(relD(s.last))}</div>
+    ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button><button class="btn" data-all="inaccessible">Immeuble inaccessible</button></div>`:''}
+    ${s.recs.map(r=>logementHtml(r,true)).join('')}
+    ${next?`<p class="hint">Ensuite : ${esc(next.street)} · ${fmtKm(tt.legs[i+1].legD)} · ${fmtDur(tt.legs[i+1].legT)}</p>`:'<p class="hint">Dernier arrêt. Bonne fin de tournée !</p>'}`;
+  const refresh = () => { const sc = $('#fBody').scrollTop; renderField(); $('#fBody').scrollTop = sc; };
+  bindLogements($('#fBody'), refresh);
+  $$('#fBody [data-all]').forEach(b=>b.onclick=()=>{ s.recs.forEach(r=>{ if(!S.status[r.id]?.s) setStatus(r.id, b.dataset.all, true); }); saveStatus(); renderMarkers(); renderList(); renderTrack(); refresh(); toast('Toutes les portes restantes : '+ST[b.dataset.all].l); });
+  const g = $('#fGo'); if(g) g.onclick = () => $('#fNext').click();
+}
+
+/* =========================================================
+   Suivi
+   ========================================================= */
+$('#tst').innerHTML = `<option value="">Tous statuts</option>` + Object.entries(ST).map(([k,v])=>`<option value="${k}">${v.l}</option>`).join('') + `<option value="_note">Avec notes</option>`;
+$('#tq').oninput = renderTrack; $('#tst').onchange = renderTrack;
+function renderTrack(){
+  const all = Object.entries(S.status);
+  const cnt = Object.fromEntries(Object.keys(ST).map(k=>[k,0])); all.forEach(([,v])=>{ if(cnt[v.s]!=null) cnt[v.s]++; });
+  const todayStr = iso(today()); const todayN = all.filter(([,v])=>v.h && v.h.some(h=>iso(new Date(h.t))===todayStr)).length;
+  $('#trackStats').innerHTML = `<div class="kpis"><div class="kpi"><b>${all.length}</b><span>portes suivies</span></div><div class="kpi"><b>${todayN}</b><span>aujourd'hui</span></div><div class="kpi"><b>${all.length?Math.round((cnt.interesse+cnt.rdv)/all.length*100):0}%</b><span>intéressés + RDV</span></div></div>
+    <div class="stgrid">${Object.entries(ST).map(([k,v])=>`<div class="stbox" style="--c:${v.c}"><b>${cnt[k]}</b><span>${v.l}</span></div>`).join('')}</div>`;
+  const q = $('#tq').value.trim().toLowerCase(), f = $('#tst').value;
+  let rows = all.filter(([,v])=> (!f || (f==='_note' ? v.note : v.s===f)) && (!q || [v.a,v.c,v.note].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b[1].u||0)-(a[1].u||0));
+  $('#trackList').innerHTML = rows.length ? rows.slice(0,300).map(([id,v])=>`<div class="item" data-id="${esc(id)}">${labBadge(v.l)}<div><div class="ad">${esc(v.a||id)}</div><div class="sub">${esc(v.c||'')}</div>${v.s?`<span class="st" style="--c:${ST[v.s]?.c}">${esc(ST[v.s]?.l)}</span>`:''}${v.note?`<div class="sub" style="margin-top:6px;color:var(--ink)">« ${esc(v.note)} »</div>`:''}</div><div class="date">${v.u?esc(new Date(v.u).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})):''}<small>DPE ${esc(v.d?fmtD(v.d):'')}</small></div></div>`).join('')
+    : `<div class="empty"><b>Rien pour l'instant</b>Les statuts posés sur les portes (absent, intéressé, à rappeler…) apparaîtront ici, avec vos notes.</div>`;
+  $$('#trackList .item').forEach(el=>el.onclick=()=>{ const v=S.status[el.dataset.id]; if(v?.ll) map.setView(v.ll,18); const r=S.byId.get(el.dataset.id); if(r) openStop(stopKey(r), r.id); else toast('DPE hors de la recherche actuelle : position affichée sur la carte'); });
+  $('#cntTrack').textContent = all.length;
+}
+$('#expTrackCsv').onclick = () => {
+  const head = ['N° DPE','Adresse','Complément','Étiquette','Date DPE','Statut','Notes','Dernière mise à jour','Historique'];
+  const rows = Object.entries(S.status).map(([id,v])=>[id,v.a,v.c,v.l,v.d,ST[v.s]?.l||'',v.note||'',v.u?new Date(v.u).toLocaleString('fr-FR'):'',(v.h||[]).map(h=>new Date(h.t).toLocaleString('fr-FR')+' '+(ST[h.s]?.l||h.s)).join(' | ')]);
+  dl(`suivi-portes-${iso(today())}.csv`, '﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+};
+$('#expJson').onclick = () => dl(`dpefinder-sauvegarde-${iso(today())}.json`, JSON.stringify({v:1, status:S.status, tours:S.tours},null,1), 'application/json');
+$('#impJson').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ const j = JSON.parse(await f.text()); if(!j.status) throw 0; let n=0; for(const [k,v] of Object.entries(j.status)){ const cur=S.status[k]; if(!cur || (v.u||0)>(cur.u||0)){ S.status[k]=v; n++; } } if(Array.isArray(j.tours)){ const ids=new Set(S.tours.map(t=>t.id)); S.tours = S.tours.concat(j.tours.filter(t=>!ids.has(t.id))); store.set('tours',S.tours); }
+    saveStatus(); renderTrack(); renderSaved(); if(S.records.length){ renderMarkers(); renderList(); } toast(`${n} portes importées`); }
+  catch(err){ toast('Fichier invalide'); }
+  e.target.value='';
+};
+let wipeArm = 0;
+$('#wipe').onclick = () => { if(Date.now()-wipeArm > 4000){ wipeArm = Date.now(); $('#wipe').textContent='Confirmer l\'effacement'; setTimeout(()=>$('#wipe').textContent='Tout effacer',4000); return; } S.status={}; saveStatus(); renderTrack(); if(S.records.length){ renderMarkers(); renderList(); } $('#wipe').textContent='Tout effacer'; toast('Suivi effacé'); };
+
+/* =========================================================
+   Onglets & démarrage
+   ========================================================= */
+function switchTab(id){ $$('.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===id)); $$('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+id)); if(innerWidth<=860){ const tb=$('.tabs'); const y = tb.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(tb).top)||0); if(scrollY > y) scrollTo({top:y}); } }
+$$('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+setZone(S.zone);
+if(S.tour){ renderTour(false); }
+renderList(); renderTrack(); renderSaved();
+window.__dpef = S;
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
