@@ -24,6 +24,7 @@
 --A:#009c6d;--B:#52b153;--C:#a5cc74;--D:#f4e70f;--E:#f0b50f;--F:#eb8235;--G:#d7221f;
 --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;--sans:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -207,6 +208,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .leaflet-tooltip.curtip{background:var(--ink);color:var(--bg);border:0;border-radius:9px;padding:6px 10px;font:600 13px var(--sans);box-shadow:0 4px 14px #0004}
 .leaflet-tooltip.curtip::before{border-top-color:var(--ink)}
 .ext{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.ext.two{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .ext .btn{padding:9px 6px;font-size:13px}
 .pin.cur{background:var(--red);transform:scale(1.3);box-shadow:0 0 0 5px #e3120b44}
 .donebar{background:var(--ok);color:#fff;border-radius:12px;padding:12px 14px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
@@ -261,6 +263,37 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .pin{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;border:2px solid #fff;display:grid;place-items:center;font:700 12px var(--mono);box-shadow:0 2px 6px #0006}
 .pin.start{background:var(--red);font-size:14px}
 .pin.done{background:var(--ok)}
+/* --- v7 : écran allégé --- */
+.stbtns .stmore{display:none;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stbtns .stmore.on{display:grid}
+.stbtns .stmore button{min-height:40px;font-size:13px;padding:0 8px}
+.lfoot{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.lnk{border:0;background:none;padding:6px 0;font-weight:600;font-size:13.5px;color:var(--slate);cursor:pointer}
+.logement details>summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--slate);padding:6px 0;list-style:none}
+.stops .ord{display:none}
+.stops.edit .ord{display:flex}
+.stops li.stop[data-k]{cursor:pointer}
+.ohead{display:flex;justify-content:space-between;align-items:center;margin:22px 0 0}
+.ohead h2{margin:0}
+.sum{grid-template-columns:repeat(3,minmax(0,1fr))}
+.startline{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--soft);border-radius:10px;padding:8px 12px;margin-top:16px;font-size:13.5px}
+.startline b{font-weight:600}
+@media(max-width:860px){
+ .desk{display:none!important}
+ #v-list .kpis,#groupRow{display:none}
+ .stops .leg{display:none}
+ .fieldon .top{display:none}
+ .fieldon .mapwrap{top:0!important}
+ .fieldon .maptools{top:calc(10px + env(safe-area-inset-top))!important}
+ .fieldon #basemap{display:none}
+ .fieldon .toast{top:calc(12px + env(safe-area-inset-top))!important}
+ .fieldon .leaflet-top{top:env(safe-area-inset-top)}
+ .field{max-height:52vh}
+ .fbody{padding:12px 14px 18px}
+ .fbody h3{font-size:21px}
+ .logement{padding:10px}
+}
+@media(max-width:860px) and (pointer:coarse){.leaflet-control-zoom{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.top,.tabs,.maptools,.mapwrap,.exports,.ord{display:none!important}.app{display:block}.view{display:block!important;overflow:visible}}
 </style>
@@ -278,6 +311,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
     <div class="loading" id="loading">Chargement…</div>
     <div class="maptools">
       <button class="btn sm" id="locate" title="Me localiser">Ma position</button>
+      <button class="btn sm" id="north" title="Remettre le nord en haut" hidden><span id="northArrow" style="display:inline-block;color:var(--red);font-weight:800">▲</span> Nord</button>
       <select id="basemap" class="btn sm" aria-label="Fond de carte" style="min-height:40px;font-size:13px">
         <option value="osm">Plan OSM</option><option value="ign">Plan IGN</option><option value="light">Clair</option><option value="sat">Satellite</option>
       </select>
@@ -337,13 +371,6 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
         <label class="fld">Du<input type="date" id="dFrom"></label>
         <label class="fld">Au (inclus)<input type="date" id="dTo"></label>
       </div>
-      <label class="fld" style="margin-top:8px">Date prise en compte
-        <select id="dField">
-          <option value="date_etablissement_dpe">Date d'établissement du DPE</option>
-          <option value="date_visite_diagnostiqueur">Date de visite du diagnostiqueur</option>
-          <option value="date_reception_dpe">Date de réception par l'ADEME</option>
-        </select>
-      </label>
 
       <h2>3 · Étiquette énergie (DPE) <span id="labCount"></span></h2>
       <div class="labels" id="labels"></div>
@@ -351,6 +378,12 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 
       <details class="more" id="moreF">
         <summary>Filtres avancés</summary>
+        <h2>Date prise en compte</h2>
+        <select id="dField">
+          <option value="date_etablissement_dpe">Date d'établissement du DPE</option>
+          <option value="date_visite_diagnostiqueur">Date de visite du diagnostiqueur</option>
+          <option value="date_reception_dpe">Date de réception par l'ADEME</option>
+        </select>
         <h2>Étiquette climat (GES)</h2>
         <div class="labels ges" id="gesLabels"></div>
         <h2>Type de logement</h2>
@@ -387,7 +420,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
           <option value="date">Plus récents</option><option value="worst">Pires étiquettes</option><option value="dist">Distance</option><option value="doors">Nb de logements</option><option value="addr">Adresse</option>
         </select>
       </div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" id="groupRow" style="margin-bottom:6px">
         <div class="seg" id="groupMode" style="flex:1"><button data-g="addr" aria-pressed="true">Par adresse</button><button data-g="dpe" aria-pressed="false">Par DPE</button></div>
       </div>
       <div class="list" id="list"></div>
@@ -395,15 +428,6 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 
     <!-- ================= TOURNÉE ================= -->
     <section class="view" id="v-tour">
-      <h2>Point de départ</h2>
-      <div class="seg" id="startMode">
-        <button data-s="center" aria-pressed="true">Centre zone</button>
-        <button data-s="gps" aria-pressed="false">Ma position</button>
-        <button data-s="pick" aria-pressed="false">Sur la carte</button>
-      </div>
-      <div class="sugg" style="margin-top:8px"><input type="search" id="startAddr" placeholder="…ou une adresse de départ" autocomplete="off"><ul id="startList" hidden></ul></div>
-      <p class="hint" id="startInfo"></p>
-
       <h2>Déplacement</h2>
       <div class="seg" id="travel">
         <button data-m="foot" aria-pressed="true">À pied</button>
@@ -414,6 +438,17 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
       <h2>Temps disponible <span id="budgetVal">2 h</span></h2>
       <div class="chips" id="budgetPresets"></div>
       <input type="range" id="budget" min="15" max="480" step="15" value="120" style="margin-top:6px">
+      <div class="startline"><span id="startInfo"></span><button class="lnk" id="startEdit">Modifier</button></div>
+
+      <details class="more" id="tourMore">
+      <summary>Plus de réglages</summary>
+      <h2>Point de départ</h2>
+      <div class="seg" id="startMode">
+        <button data-s="center" aria-pressed="true">Centre zone</button>
+        <button data-s="gps" aria-pressed="false">Ma position</button>
+        <button data-s="pick" aria-pressed="false">Sur la carte</button>
+      </div>
+      <div class="sugg" style="margin-top:8px"><input type="search" id="startAddr" placeholder="…ou une adresse de départ" autocomplete="off"><ul id="startList" hidden></ul></div>
 
       <div class="grid2" style="margin-top:12px">
         <label class="fld">Minutes par porte<input type="number" id="perDoor" value="4" min="0.5" step="0.5" inputmode="decimal"></label>
@@ -432,6 +467,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
       <label class="check" style="margin-top:8px"><input type="checkbox" id="loop"> Revenir au point de départ</label>
       <label class="check"><input type="checkbox" id="skipDone" checked> Ignorer les portes déjà traitées (sauf « À rappeler »)</label>
       <label class="check"><input type="checkbox" id="onlyTour"> Sur la carte, n'afficher que la tournée</label>
+      </details>
 
       <button class="btn pri big" id="build">Générer la tournée</button>
       <div id="tourOut"></div>
@@ -465,7 +501,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 </aside>
 
 <section class="field" id="field" aria-label="Mode terrain">
-  <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><button class="btn sm" id="fCompass" title="Activer la boussole">Boussole</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
+  <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><button class="btn sm" id="fCompass" title="Tourner la carte dans le sens où vous regardez">Orienter</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
   <div class="fprog"><i id="fBar"></i></div>
   <div class="navbox" id="navBox" aria-live="polite"></div>
   <div class="fmini" id="fMini"></div>
@@ -482,6 +518,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
 <script>
 {
 /* =========================================================
@@ -565,7 +602,7 @@ const saveStatus = () => { store.set('status', S.status); $('#cntTrack').textCon
 /* =========================================================
    Carte
    ========================================================= */
-const map = L.map('map', {preferCanvas:true, zoomControl:true}).setView(S.center || [46.6, 2.4], S.center ? 15 : 6);
+const map = L.map('map', {preferCanvas:true, zoomControl:true, rotate:true, touchRotate:true, shiftKeyRotate:true, rotateControl:false, bearing:0}).setView(S.center || [46.6, 2.4], S.center ? 15 : 6);
 const BASES = {
   osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
   ign: L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{maxZoom:19,attribution:'© IGN'}),
@@ -587,7 +624,7 @@ function geoloc(){
     if(!navigator.geolocation) return rej(new Error('Géolocalisation indisponible'));
     navigator.geolocation.getCurrentPosition(p=>{
       const ll=[p.coords.latitude,p.coords.longitude];
-      if(meMarker) meMarker.setLatLng(ll); else meMarker = L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map).bindTooltip('Vous êtes ici');
+      if(TRK.marker){ /* déjà suivi en direct */ } else if(meMarker) meMarker.setLatLng(ll); else meMarker = L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map).bindTooltip('Vous êtes ici');
       res(ll);
     }, e=>rej(new Error('Position refusée ou indisponible')), {enableHighAccuracy:true,timeout:12000,maximumAge:30000});
   });
@@ -688,7 +725,7 @@ $('#pickCenter').onclick = () => setMapMode('center','Cliquez sur la carte pour 
 $('#centerHere').onclick = () => geoloc().then(ll=>{ setCenter(ll,'Ma position'); reverse(ll).then(l=>{ if(l){ S.centerLabel=l; drawZone(); savePrefs(); } }); }).catch(e=>toast(e.message));
 $('#drawPoly').onclick = () => { tmpPoly=[]; drawLayer.clearLayers(); setMapMode('poly','Cliquez pour poser le 1er point', true); };
 $('#clearPoly').onclick = () => { S.poly=null; tmpPoly=[]; drawLayer.clearLayers(); drawZone(); $('#polyInfo').textContent='Zone effacée.'; savePrefs(); };
-const radiusP = [300,500,800,1000,1500,2000,3000];
+const radiusP = [300,500,1000,2000,3000];
 $('#radiusPresets').innerHTML = radiusP.map(r=>`<button class="chip" data-r="${r}">${fmtKm(r)}</button>`).join('');
 $$('#radiusPresets button').forEach(b=>b.onclick=()=>{ $('#radius').value=b.dataset.r; onRadius(true); });
 function onRadius(fit){ S.radius=+$('#radius').value; $('#radiusVal').textContent=fmtKm(S.radius); $$('#radiusPresets button').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.r===S.radius)); drawZone(fit); savePrefs(); }
@@ -719,7 +756,7 @@ autocomplete($('#commune'), $('#communeList'), async q => {
    Filtres : dates, étiquettes, types
    ========================================================= */
 const DPRE = [['7 jours',7],['15 jours',15],['30 jours',30],['3 mois',91],['6 mois',182],['12 mois',365]];
-$('#datePresets').innerHTML = DPRE.map(([l,n])=>`<button class="chip" data-n="${n}">${l}</button>`).join('') + `<button class="chip" data-n="month">Ce mois-ci</button><button class="chip" data-n="year">Depuis le 1er janv.</button>`;
+$('#datePresets').innerHTML = DPRE.map(([l,n])=>`<button class="chip" data-n="${n}">${l}</button>`).join('') + `<button class="chip" data-n="month">Ce mois-ci</button>`;
 $$('#datePresets button').forEach(b=>b.onclick=()=>{
   const t = today(); let f;
   if(b.dataset.n==='month') f = new Date(t.getFullYear(), t.getMonth(), 1, 12);
@@ -745,7 +782,7 @@ function labelGrid(el, set, cols, dark){
 }
 labelGrid($('#labels'), S.labels, LCOL, DARKTXT);
 labelGrid($('#gesLabels'), S.ges, GCOL, GDARK);
-const LPRE = [['Toutes','ABCDEFG'],['D → G','DEFG'],['E · F · G','EFG'],['F · G (passoires)','FG'],['A → F','ABCDEF'],['A → C','ABC']];
+const LPRE = [['Toutes','ABCDEFG'],['D → G','DEFG'],['E · F · G','EFG'],['F · G (passoires)','FG']];
 $('#labPresets').innerHTML = LPRE.map(([l,v])=>`<button class="chip" data-v="${v}">${l}</button>`).join('');
 $$('#labPresets button').forEach(b=>b.onclick=()=>{ S.labels.clear(); [...b.dataset.v].forEach(l=>S.labels.add(l)); $$('#labels button').forEach(x=>x.setAttribute('aria-pressed',S.labels.has(x.dataset.l))); updLab(); savePrefs(); });
 function updLab(){ const v=LABELS.filter(l=>S.labels.has(l)).join(''); $('#labCount').textContent = S.labels.size===7?'toutes':S.labels.size?v.split('').join(' · '):'aucune'; $$('#labPresets button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===v)); }
@@ -850,7 +887,7 @@ function applyClient(){
   if(yMin) rows = rows.filter(r=>r.annee_construction>=yMin);
   if(yMax) rows = rows.filter(r=>r.annee_construction && r.annee_construction<=yMax);
   if(en) rows = rows.filter(r=>String(r.type_energie_principale_chauffage||'').includes(en));
-  if(precise) rows = rows.filter(r=>/adresse/i.test(r.statut_geocodage||'') && (r.score_ban==null || r.score_ban>=0.5) && r.numero_voie_ban);
+  if(precise) rows = rows.filter(r=>/(à l.adresse|housenumber)/i.test(r.statut_geocodage||'') && (r.score_ban==null || r.score_ban>=0.5) && r.numero_voie_ban);
   if(hide) rows = rows.filter(r=>{ const s=S.status[r.id]; return !s || s.s==='rappel'; });
   S.filtered = rows;
   S.byId = new Map(rows.map(r=>[r.id,r]));
@@ -923,10 +960,10 @@ function renderList(){
   const done = rows.filter(r=>S.status[r.id]).length;
   const last7 = rows.filter(r=>ageDays(r[fld])<=7).length;
   $('#listHead').innerHTML = `
+    <button class="btn pri cta" id="ctaTour">Créer ma tournée avec ces ${fmtN(S.stops.length)} adresses →</button>
     <div class="kpis"><div class="kpi"><b>${fmtN(rows.length)}</b><span>DPE</span></div><div class="kpi"><b>${fmtN(S.stops.length)}</b><span>adresses à visiter</span></div><div class="kpi"><b>${fmtN(last7)}</b><span>de moins de 7 jours</span></div></div>
     <div class="dist">${LABELS.filter(l=>cnt[l]).map(l=>`<div style="flex:${cnt[l]};background:${LCOL[l]};${DARKTXT.has(l)?'color:#1b1b1b':''}" title="${l} : ${cnt[l]}">${cnt[l]/tot>.06?l+' '+cnt[l]:''}</div>`).join('')}</div>
-    <p class="hint" style="margin:0 0 12px">${fmtN(done)} DPE déjà prospectés dans cette sélection.</p>
-    <button class="btn pri cta" id="ctaTour">Créer ma tournée avec ces adresses →</button>`;
+    <p class="hint" style="margin:0 0 12px">${fmtN(rows.length)} DPE${done?` · ${fmtN(done)} déjà prospectés`:''}${last7?` · ${fmtN(last7)} de moins de 7 jours`:''}</p>`;
   $('#ctaTour').onclick = () => { switchTab('tour'); buildTour(); };
   const rp = refPoint();
   let html = '', n = 0;
@@ -969,11 +1006,13 @@ const cap = s => s ? s.charAt(0).toUpperCase()+s.slice(1) : '';
 /* =========================================================
    Fiche détaillée (drawer)
    ========================================================= */
+const PRIM = ['absent','interesse','rappel','refus'], SEC = ['rdv','toque','inaccessible'];
 function statusButtons(id){
   const cur = S.status[id]?.s;
-  return `<div class="stbtns" data-id="${esc(id)}">${Object.entries(ST).map(([k,v])=>`<button data-s="${k}" style="--c:${v.c}" aria-pressed="${cur===k}">${v.l}</button>`).join('')}</div>`;
+  const b = k => `<button data-s="${k}" style="--c:${ST[k].c}" aria-pressed="${cur===k}">${ST[k].l}</button>`;
+  return `<div class="stbtns" data-id="${esc(id)}">${PRIM.map(b).join('')}<div class="stmore${SEC.includes(cur)?' on':''}">${SEC.map(b).join('')}</div></div>`;
 }
-function logementHtml(r, full){
+function logementHtml(r, full, compact){
   const st = S.status[r.id] || {};
   const kv = [
     ['N° DPE', r.numero_dpe], ['Établi le', fmtD(r.date_etablissement_dpe)+' ('+relD(r.date_etablissement_dpe)+')'], ['Visite diagnostiqueur', fmtD(r.date_visite_diagnostiqueur)], ['Valide jusqu\'au', fmtD(r.date_fin_validite_dpe)],
@@ -990,14 +1029,19 @@ function logementHtml(r, full){
   return `<div class="logement" data-id="${esc(r.id)}">
     <div class="lhead">${labBadge(r.etiquette_dpe)}<div style="flex:1"><div class="ad">${esc(r.complement_adresse_logement || cap(r.type_batiment) || 'Logement')}</div><div class="sub">DPE du ${esc(fmtD(r.date_etablissement_dpe))} · ${gesMini(r.etiquette_ges)}</div></div></div>
     ${statusButtons(r.id)}
-    <label class="fld" style="margin-top:8px">Notes (nom, téléphone, suite à donner…)<textarea data-note="${esc(r.id)}" placeholder="Ex : M. Martin, rappeler samedi, intéressé par une estimation">${esc(st.note||'')}</textarea></label>
-    ${st.h&&st.h.length?`<div class="hist">${st.h.slice(-4).map(h=>`${new Date(h.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ST[h.s]?.l||h.s)}`).join('<br>')}</div>`:''}
-    ${full?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:13.5px;padding:6px 0">Toutes les informations du DPE</summary><dl class="kv">${kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="lfoot"><button class="lnk" data-more>${SEC.includes(st.s)?'Autres statuts ▴':'Autres statuts ▾'}</button>${st.note?'':'<button class="lnk" data-addnote>+ Note</button>'}</div>
+    <label class="fld lnote" style="margin-top:8px"${st.note?'':' hidden'}>Note<textarea data-note="${esc(r.id)}" placeholder="Ex : M. Martin, rappeler samedi, intéressé par une estimation">${esc(st.note||'')}</textarea></label>
+    ${!compact&&st.h&&st.h.length?`<div class="hist">${st.h.slice(-4).map(h=>`${new Date(h.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(ST[h.s]?.l||h.s)}`).join('<br>')}</div>`:''}
+    ${full?`<details style="margin-top:8px"><summary>Infos du DPE ▾</summary><dl class="kv">${kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     ${r.numero_dpe?`<p style="margin:10px 0 0"><a href="https://observatoire-dpe-audit.ademe.fr/afficher-dpe/${encodeURIComponent(r.numero_dpe)}" target="_blank" rel="noopener">Ouvrir le DPE complet sur l'observatoire ADEME ↗</a></p>`:''}</details>`:''}
   </div>`;
 }
 function bindLogements(root, after){
-  root.querySelectorAll('.stbtns').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; setStatus(g.dataset.id, b.dataset.s); g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', S.status[g.dataset.id]?.s===x.dataset.s)); after&&after(); });
+  root.querySelectorAll('.logement').forEach(lg=>{
+    const m = lg.querySelector('[data-more]'); if(m) m.onclick = () => { const x = lg.querySelector('.stmore'); x.classList.toggle('on'); m.textContent = x.classList.contains('on') ? 'Autres statuts ▴' : 'Autres statuts ▾'; };
+    const a = lg.querySelector('[data-addnote]'); if(a) a.onclick = () => { const l = lg.querySelector('.lnote'); l.hidden = false; a.remove(); l.querySelector('textarea').focus(); };
+  });
+  root.querySelectorAll('.stbtns').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button[data-s]'); if(!b) return; setStatus(g.dataset.id, b.dataset.s); g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', S.status[g.dataset.id]?.s===x.dataset.s)); after&&after(); });
   root.querySelectorAll('textarea[data-note]').forEach(t=>t.oninput=()=>{ const id=t.dataset.note; const s=S.status[id]||{s:null,h:[]}; s.note=t.value; s.u=Date.now(); const r=S.byId.get(id)||findRecord(id); if(r){ s.a=r.adresse_ban||r.adresse_brut; s.c=r.complement_adresse_logement||''; s.l=r.etiquette_dpe; s.d=r.date_etablissement_dpe; s.ll=r.ll; } S.status[id]=s; if(!s.s && !s.note) delete S.status[id]; clearTimeout(t._t); t._t=setTimeout(()=>{ saveStatus(); renderTrack(); },400); });
 }
 function setStatus(id, s, batch){
@@ -1018,7 +1062,7 @@ function openStop(key, focusId){
   S.selStop = key;
   $('#dTitle').textContent = s.street; $('#dSub').textContent = `${s.city} · ${s.n} DPE · dernier ${relD(s.last)}`;
   const inTour = S.tour && S.tour.stops.some(x=>x.key===key);
-  $('#dBody').innerHTML = `<div class="row" style="margin-bottom:14px"><a class="btn sm dark" target="_blank" rel="noopener" href="${plansUrl(s.ll,S.travel)}">Plans ↗</a><a class="btn sm" target="_blank" rel="noopener" href="${gmapsUrl(s.ll,S.travel)}">Google Maps ↗</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Street View ↗</a><button class="btn sm" id="dTour">${inTour?'Retirer de la tournée':(S.pins||[]).includes(key)?'Épinglée pour la tournée ✓':'+ Ajouter à la tournée'}</button></div>`
+  $('#dBody').innerHTML = `<div class="row" style="margin-bottom:14px"><a class="btn sm dark" target="_blank" rel="noopener" href="${plansUrl(s.ll,S.travel)}">Plans ↗</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Façade ↗</a><button class="btn sm" id="dTour">${inTour?'Retirer de la tournée':(S.pins||[]).includes(key)?'Épinglée pour la tournée ✓':'+ Ajouter à la tournée'}</button></div>`
     + s.recs.map(r=>logementHtml(r,true)).join('');
   bindLogements($('#dBody'));
   $('#dTour').onclick = () => { inTour ? removeFromTour(key) : addToTour(key); openStop(key); };
@@ -1034,7 +1078,7 @@ addEventListener('keydown', e => { if(e.key==='Escape'){ if($('#field').classLis
 /* =========================================================
    Tournée
    ========================================================= */
-const BUD = [30,60,90,120,180,240,360];
+const BUD = [60,90,120,180,240];
 $('#budgetPresets').innerHTML = BUD.map(m=>`<button class="chip" data-m="${m}">${fmtDur(m)}</button>`).join('');
 $$('#budgetPresets button').forEach(b=>b.onclick=()=>{ $('#budget').value=b.dataset.m; onBudget(); });
 function onBudget(){ const v=+$('#budget').value; $('#budgetVal').textContent=fmtDur(v); $$('#budgetPresets button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===v)); savePrefs(); }
@@ -1064,8 +1108,9 @@ function zoneCenter(){
   const c = map.getCenter(); return [c.lat,c.lng];
 }
 function getStart(){ return S.start || {ll:zoneCenter(), label: S.zone==='circle'&&S.centerLabel ? S.centerLabel : 'Centre de la zone'}; }
-function renderStart(){ const s=getStart(); $('#startInfo').textContent = 'Départ : ' + s.label; }
+function renderStart(){ const s=getStart(); $('#startInfo').innerHTML = 'Départ : <b>' + esc(s.label) + '</b>'; }
 renderStart();
+$('#startEdit').onclick = () => { const d=$('#tourMore'); d.open = true; d.scrollIntoView({behavior:'smooth',block:'start'}); };
 
 const visitMin = (n, per, cap) => Math.min(n*per, Math.max(per, cap||9999));
 function travelMin(a,b){ const sp=SPEED[S.travel]; return hav(a,b)*sp.k/(sp.v*1000/60); }
@@ -1193,33 +1238,35 @@ function renderTour(fit){
   const doneDoors = t.stops.reduce((a,s)=>a+s.recs.filter(r=>S.status[r.id]?.s).length,0);
   const over = tt.total > t.budget + 1;
   box.innerHTML = `
-    <div class="sum"><div><b>${t.stops.length}</b><span>arrêts</span></div><div><b>${doors}</b><span>logements</span></div><div><b>${fmtKm(tt.dist)}</b><span>${SPEED[t.travel].l}</span></div>
-    <div><b>${fmtDur(tt.total)}</b><span>durée totale</span></div><div><b>${fmtDur(tt.walk)}</b><span>déplacements</span></div><div><b>${tt.clockAt(tt.total)}</b><span>fin prévue</span></div></div>
-    <div class="bar" title="Déplacements / visites / marge"><i style="width:${Math.min(100,tt.walk/Math.max(t.budget,tt.total)*100)}%;background:var(--slate)"></i><i style="width:${Math.min(100,tt.visit/Math.max(t.budget,tt.total)*100)}%;background:var(--red)"></i></div>
-    <p class="hint" style="margin:0">${t.osrm?'Temps calculés sur le réseau routier réel (OSRM).':'Temps estimés à vol d\'oiseau corrigé. Calculez l\'itinéraire réel pour plus de précision.'} ${over?'<b style="color:var(--red)">Dépasse le temps prévu de '+fmtDur(tt.total-t.budget)+'.</b>':`Marge : ${fmtDur(t.budget-tt.total)}.`} Avancement : ${doneDoors}/${doors} portes.</p>
-    <button class="btn dark big" id="startField" style="margin-top:12px">${doneDoors?'Reprendre sur le terrain →':'Démarrer sur le terrain →'}</button><div class="exports"><button class="btn" id="reopt">Réoptimiser l'ordre</button><button class="btn" id="osrm">${t.osrm?'Itinéraire réel ✓':'Itinéraire réel'}</button></div>
-    <ol class="stops">
+    <div class="sum"><div><b>${t.stops.length}</b><span>arrêts</span></div><div><b>${doors}</b><span>logements</span></div><div><b>${tt.clockAt(tt.total)}</b><span>fin prévue</span></div></div>
+    <p class="hint" style="margin:8px 0 0">${fmtDur(tt.total)} au total · ${fmtKm(tt.dist)} ${SPEED[t.travel].l}${doneDoors?` · ${doneDoors}/${doors} portes faites`:''}${over?' · <b style="color:var(--red)">dépasse de '+fmtDur(tt.total-t.budget)+'</b>':''}</p>
+    <button class="btn pri big" id="startField" style="margin-top:12px">${doneDoors?'Reprendre la tournée →':'Démarrer la tournée →'}</button>
+    <button class="btn big desk" id="sendPhone" style="margin-top:8px">Envoyer sur mon téléphone (QR code)</button>
+    <div class="ohead"><h2>Ordre de passage</h2><button class="lnk" id="editOrd">${S.editOrd?'Terminé':'Modifier'}</button></div>
+    <ol class="stops${S.editOrd?' edit':''}">
       <li class="stop"><span class="num" style="background:var(--red)">D</span><div><div class="ad">${esc(t.start.label)}</div><div class="sub">Départ</div></div><div class="eta">${esc(t.startTime||'')}</div></li>
       ${t.stops.map((s,i)=>{ const L2 = tt.legs[i]; const done = s.recs.every(r=>S.status[r.id]?.s); const l=LABELS[s.worst];
         return `<li class="leg">↓ ${fmtKm(L2.legD)} · ${fmtDur(L2.legT)}</li>
         <li class="stop${done?' done':''}" data-k="${esc(s.key)}"><span class="num">${i+1}</span>
           <div><div class="ad">${esc(s.street)}</div><div class="sub">${esc(s.city)} · ${s.n} logement${s.n>1?'s':''} · DPE ${esc(relD(s.last))}</div>
             <div class="minis">${s.recs.slice(0,12).map(r=>{ const x=S.status[r.id]; return `<span class="mini${DARKTXT.has(r.etiquette_dpe)?' dk':''}" style="background:${LCOL[r.etiquette_dpe]||'#999'};${x?.s?'outline:2px solid '+ST[x.s].c+';outline-offset:1px':''}">${esc(r.etiquette_dpe)}</span>`; }).join('')}</div>
-            <div class="ord"><button data-up="${i}" aria-label="Monter">↑</button><button data-down="${i}" aria-label="Descendre">↓</button><button data-rm="${i}" aria-label="Retirer">×</button><button data-go="${i}" style="width:auto;padding:0 10px">Ouvrir</button></div></div>
+            <div class="ord"><button data-up="${i}" aria-label="Monter">↑</button><button data-down="${i}" aria-label="Descendre">↓</button><button data-rm="${i}" aria-label="Retirer">×</button></div></div>
           <div class="eta">${tt.clockAt(L2.arr)}<small>${fmtDur(visitMin(s.n,t.per,t.cap))} sur place</small></div></li>`; }).join('')}
       ${t.loop?`<li class="leg">↓ retour</li><li class="stop"><span class="num" style="background:var(--red)">A</span><div><div class="ad">Retour au départ</div></div><div class="eta">${tt.clockAt(tt.total)}</div></li>`:''}
     </ol>
-    <h2>Exporter la tournée</h2>
+    <details class="more"><summary>Plus d'actions</summary>
     <div class="exports">
+      <button class="btn" id="reopt">Réoptimiser l'ordre</button>
+      <button class="btn" id="osrm">${t.osrm?'Itinéraire réel ✓':'Itinéraire réel'}</button>
       <button class="btn" id="expCsv">Feuille de route CSV</button>
       <button class="btn" id="copyTxt">Copier le texte</button>
       <button class="btn" id="saveTour">Enregistrer la tournée</button>
-      <button class="btn dark" id="sendPhone" style="grid-column:1/-1">Envoyer sur mon téléphone (QR code)</button>
       <button class="btn" id="printTour">Imprimer</button>
     </div>
+    <p class="hint">${t.osrm?'Temps calculés sur le réseau routier réel.':'Temps estimés. « Itinéraire réel » les recalcule sur les rues.'}</p>
     <h2>Ouvrir dans Google Maps <span>${Math.ceil(t.stops.length/9)} tronçon${t.stops.length>9?'s':''}</span></h2>
     <div class="gm">${gmLinks(t).map((u,i,a)=>`<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">${a.length>1?`Tronçon ${i+1} · arrêts ${u.from}–${u.to}`:`Toute la tournée (${t.stops.length} arrêts)`} ↗</a>`).join('')}</div>
-    <p class="hint">Google Maps accepte 9 étapes par lien : la tournée est découpée automatiquement.</p>`;
+    </details>`;
   // map
   const pts = [t.start.ll, ...t.stops.map(s=>s.ll)]; if(t.loop) pts.push(t.start.ll);
   const line = t.osrm?.geometry ? t.osrm.geometry : pts;
@@ -1227,7 +1274,7 @@ function renderTour(fit){
   L.marker(t.start.ll,{icon:L.divIcon({className:'',html:'<div class="pin start">D</div>',iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:1000}).addTo(tourLayer).bindTooltip('Départ : '+esc(t.start.label));
   const fOn = $('#field').classList.contains('on');
   t.stops.forEach((s,i)=>{ const done=s.recs.every(r=>S.status[r.id]?.s); const cur = fOn && i===S.fieldIdx; const mk = L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div class="pin${cur?' cur':done?' done':''}">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:cur?1100:900}).addTo(tourLayer).on('click',()=>{ if($('#field').classList.contains('on')){ S.fieldIdx=i; renderField(); } else openStop(s.key); });
-    if(cur){ const left = s.recs.filter(r=>!S.status[r.id]?.s).length; mk.bindTooltip(`${esc(s.street)} · ${left ? left+' porte'+(left>1?'s':'')+' à faire' : 'terminé'} · ${s.recs.map(r=>esc(r.etiquette_dpe)).slice(0,8).join(' ')}`, {permanent:true, direction:'top', offset:[0,-18], className:'curtip'}).openTooltip(); } });
+    if(cur){ const left = s.recs.filter(r=>!S.status[r.id]?.s).length; mk.bindTooltip(`${esc(s.street)} · ${left ? left+' à faire' : 'fait ✓'}`, {permanent:true, direction:'top', offset:[0,-18], className:'curtip'}).openTooltip(); } });
   syncLayers();
   if(fit) map.fitBounds(L.latLngBounds(pts),{padding:[30,30]});
   // bind
@@ -1242,7 +1289,8 @@ function renderTour(fit){
   box.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>moveStop(+b.dataset.up,-1));
   box.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>moveStop(+b.dataset.down,1));
   box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ t.stops.splice(+b.dataset.rm,1); t.osrm=null; store.set('lastTour',t); renderTour(false); renderList(); });
-  box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>openStop(t.stops[+b.dataset.go].key));
+  $('#editOrd').onclick = () => { S.editOrd = !S.editOrd; renderTour(false); };
+  box.querySelectorAll('.stops li.stop[data-k]').forEach(li=>li.onclick=e=>{ if(e.target.closest('.ord')) return; openStop(li.dataset.k); });
 }
 function moveStop(i,d){ const t=S.tour; const j=i+d; if(j<0||j>=t.stops.length) return; [t.stops[i],t.stops[j]]=[t.stops[j],t.stops[i]]; t.osrm=null; store.set('lastTour',t); renderTour(false); }
 function gmLinks(t){
@@ -1344,39 +1392,40 @@ function renderNav(){
   box.innerHTML = `<div class="ins">${esc(st.txt)}</div>
     <div class="nsub">${NAV.me?`dans ${fmtKm(nextD)} · `:''}reste ${fmtKm(remain)} · ${fmtDur(mins)} · vers ${esc(s.street)}</div>
     ${NAV.me?'':'<div class="nsub">Position GPS indisponible : départ calculé depuis l\'arrêt précédent.</div>'}
-    <div class="row"><button class="btn sm" id="navFollow">Recentrer</button><a class="btn sm" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a><button class="btn sm" id="navStop">Arrêter</button></div>
+    <div class="row"><button class="btn sm" id="navFollow">Recentrer</button><a class="btn sm" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a></div>
     <details><summary>Toutes les étapes (${r.steps.length})</summary><ol>${r.steps.map((x,k)=>`<li class="${k===NAV.step?'cur':''}">${esc(x.txt)} <span style="opacity:.75">· ${fmtKm(x.d)}</span></li>`).join('')}</ol></details>`;
   $('#navFollow').onclick = () => { NAV.follow = true; viewAt(NAV.me || NAV.route.line[0], 18); };
-  $('#navStop').onclick = stopNav;
 }
 /* ---------- position en direct, cap et cadrage ---------- */
 const TRK = {watch:null, ll:null, acc:null, head:null, compass:null, marker:null, accC:null};
 const sheetH = () => (innerWidth<=860 && $('#field').classList.contains('on')) ? $('#field').offsetHeight : 0;
 function viewAt(ll, z){ // centre ll dans la partie de carte non couverte par le panneau
   const h = sheetH(); const zoom = z ?? map.getZoom();
-  if(!h){ map.setView(ll, zoom, {animate:true}); return; }
-  const pt = map.project(L.latLng(ll), zoom).add([0, h/2]);
-  map.setView(map.unproject(pt, zoom), zoom, {animate:true});
+  map.setView(ll, zoom, {animate:false});
+  if(!h) return;
+  const sz = map.getSize(), cp = map.latLngToContainerPoint(ll);
+  map.panBy([cp.x - sz.x/2, cp.y - (sz.y - h)/2], {animate:false});
 }
 function fitVisible(pts){ const h = sheetH(); map.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[50,60], paddingBottomRight:[50, h+40], maxZoom:18, animate:false}); }
 function meIcon(){ return L.divIcon({className:'', html:'<div class="me"><u></u><i></i><b></b></div>', iconSize:[64,64], iconAnchor:[32,32]}); }
 function drawMe(){
   if(!TRK.ll) return;
-  if(!TRK.marker){ TRK.marker = L.marker(TRK.ll,{icon:meIcon(), interactive:false, zIndexOffset:2000}).addTo(map); TRK.accC = L.circle(TRK.ll,{radius:TRK.acc||10, stroke:false, fillColor:'#1a73e8', fillOpacity:.12, interactive:false}).addTo(map); }
+  if(!TRK.marker){ if(meMarker){ map.removeLayer(meMarker); meMarker = null; } TRK.marker = L.marker(TRK.ll,{icon:meIcon(), interactive:false, zIndexOffset:2000}).addTo(map); TRK.accC = L.circle(TRK.ll,{radius:TRK.acc||10, stroke:false, fillColor:'#1a73e8', fillOpacity:.12, interactive:false}).addTo(map); }
   TRK.marker.setLatLng(TRK.ll); TRK.accC.setLatLng(TRK.ll).setRadius(Math.min(TRK.acc||10, 200));
   const el = TRK.marker.getElement()?.querySelector('.me'); if(!el) return;
   const h = TRK.compass ?? TRK.head;
   el.classList.toggle('h', h!=null);
-  if(h!=null) el.querySelector('i').style.transform = `rotate(${h}deg)`;
+  if(h!=null) el.querySelector('i').style.transform = `rotate(${h + bearing()}deg)`;
 }
 function startTrack(){
   if(TRK.watch!=null || !navigator.geolocation || window.self!==window.top) return;
   TRK.watch = navigator.geolocation.watchPosition(p => {
     TRK.ll = [p.coords.latitude, p.coords.longitude]; TRK.acc = p.coords.accuracy;
-    if(p.coords.heading!=null && !isNaN(p.coords.heading) && (p.coords.speed||0) > 0.6) TRK.head = p.coords.heading;
+    if(p.coords.heading!=null && !isNaN(p.coords.heading) && (p.coords.speed||0) > 0.6){ TRK.head = p.coords.heading; if(HU.on && TRK.compass==null) huTarget(TRK.head); }
     drawMe(); updMini();
     if(!TRK.framed && !NAV.on && $('#field').classList.contains('on')){ TRK.framed = true; const s = S.tour.stops[S.fieldIdx]; if(s && hav(TRK.ll, s.ll) < 2500) fitVisible([TRK.ll, s.ll]); }
     if(NAV.on) onNavPos(TRK.ll);
+    else if(HU.on) viewAt(TRK.ll, Math.max(map.getZoom(), 17));
   }, () => {}, {enableHighAccuracy:true, maximumAge:2000, timeout:20000});
 }
 function stopTrack(){
@@ -1391,17 +1440,60 @@ function onOrient(e){
   if(h==null) return;
   const so = (screen.orientation && screen.orientation.angle) || 0;
   TRK.compass = (h + so) % 360;
+  if(HU.on) huTarget(TRK.compass);
   if(!onOrient.t){ onOrient.t = requestAnimationFrame(()=>{ onOrient.t = 0; drawMe(); }); }
 }
-async function enableCompass(){
+/* ---------- rotation de la carte : sens de la marche / nord ---------- */
+const ROT = typeof map.setBearing === 'function';
+const bearing = () => ROT ? (map.getBearing() || 0) : 0;
+const HU = {on:false, target:0, raf:0};
+function huTarget(h){
+  if(!ROT || h==null) return;
+  HU.target = -h;
+  if(!HU.raf) HU.raf = requestAnimationFrame(huStep);
+}
+function huStep(){
+  HU.raf = 0; if(!HU.on) return;
+  const cur = bearing(); let d = ((HU.target - cur + 540) % 360) - 180;
+  if(Math.abs(d) < 1.5) return;
+  map.setBearing(cur + d*0.35);
+  if(TRK.ll && document.body.classList.contains('fieldon') && (NAV.follow || !NAV.on)) viewAt(TRK.ll);
+  HU.raf = requestAnimationFrame(huStep);
+}
+function updNorth(){
+  if(!ROT) return;
+  const b = bearing(); const show = HU.on || Math.abs(((b%360)+360)%360) > 1;
+  $('#north').hidden = !show;
+  $('#northArrow').style.transform = `rotate(${b}deg)`;
+}
+if(ROT){ map.on('rotate', () => { updNorth(); drawMe(); }); }
+function setHU(on){
+  HU.on = on && ROT;
+  $('#fCompass').classList.toggle('on', HU.on);
+  $('#fCompass').textContent = HU.on ? 'Orientée ✓' : 'Orienter';
+  if(!HU.on){ if(ROT) map.setBearing(0); }
+  else { const h = TRK.compass ?? TRK.head; if(h!=null) huTarget(h); if(TRK.ll) viewAt(TRK.ll, Math.max(map.getZoom(),17)); }
+  updNorth();
+}
+$('#north').onclick = () => { setHU(false); if(ROT) map.setBearing(0); updNorth(); };
+async function toggleOrient(){
+  if(!ROT){ toast('Rotation de la carte indisponible sur ce navigateur'); return; }
+  if(HU.on){ setHU(false); toast('Carte remise au nord', 1500); return; }
+  if(TRK.compass==null) await enableCompass(true);
+  setHU(true);
+  toast(TRK.compass!=null || TRK.head!=null ? 'La carte tourne dans le sens où vous regardez' : 'Carte orientée dès que la boussole ou la marche donne une direction', 2600);
+}
+async function enableCompass(quiet){
   try{
     if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){
-      const r = await DeviceOrientationEvent.requestPermission(); if(r!=='granted'){ toast('Boussole refusée'); return; }
+      let r = 'denied'; try{ r = await DeviceOrientationEvent.requestPermission(); }catch(e){}
+      if(r!=='granted' && /iPhone|iPad|iPod/.test(navigator.userAgent)){ toast('Boussole refusée : la carte suivra votre direction de marche', 3500); return; }
     }
     if(!window.DeviceOrientationEvent){ toast('Boussole indisponible sur cet appareil'); return; }
+    if(enableCompass.on) return; enableCompass.on = true;
     addEventListener('deviceorientationabsolute', onOrient); addEventListener('deviceorientation', onOrient);
-    $('#fCompass').classList.add('on'); toast('Boussole activée : le cône bleu montre où vous regardez', 2600);
-    setTimeout(()=>{ if(TRK.compass==null) toast('Aucune donnée de boussole reçue sur cet appareil'); }, 3000);
+    if(!quiet) toast('Boussole activée', 1800);
+    setTimeout(()=>{ if(TRK.compass==null && HU.on) toast('Pas de boussole sur cet appareil : la carte suivra votre direction de marche'); }, 3500);
   }catch(e){ toast('Boussole indisponible ici'); }
 }
 function setMin(on){ $('#field').classList.toggle('min', on); $('#fMin').textContent = on ? '▴' : '▾'; updMini(); }
@@ -1509,10 +1601,10 @@ async function importTourFromHash(){
 }
 addEventListener('hashchange', importTourFromHash);
 
-function saveTour(){
+function saveTour(silent){
   const t = S.tour; const name = `${t.stops[0]?.city || 'Tournée'} · ${new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})} · ${t.stops.length} arrêts`;
   t.name = name; S.tours = [{...t, osrm:null}, ...S.tours.filter(x=>x.id!==t.id)].slice(0,30);
-  store.set('tours', S.tours); renderSaved(); toast('Tournée enregistrée');
+  store.set('tours', S.tours); renderSaved(); if(!silent) toast('Tournée enregistrée');
 }
 function renderSaved(){
   $('#savedTours').innerHTML = S.tours.length ? S.tours.map((t,i)=>{ const doors=t.stops.reduce((a,s)=>a+s.n,0), done=t.stops.reduce((a,s)=>a+s.recs.filter(r=>S.status[r.id]?.s).length,0);
@@ -1526,10 +1618,10 @@ function renderSaved(){
    Mode terrain
    ========================================================= */
 function firstTodo(){ const t=S.tour; if(!t) return 0; const i = t.stops.findIndex(s=>s.recs.some(r=>!S.status[r.id]?.s)); return i<0?0:i; }
-function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860){ scrollTo({top:0}); } setMin(false); syncLayers(); startTrack(); setTimeout(()=>{ map.invalidateSize(); renderField(); requestAnimationFrame(()=>{ const s=S.tour.stops[S.fieldIdx]; if(TRK.ll && hav(TRK.ll,s.ll)<2500) fitVisible([TRK.ll,s.ll]); else viewAt(s.ll,17); }); },80); }
+function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); renderField.idx = -1; if(!S.tours.some(x=>x.id===S.tour.id)) saveTour(true); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860){ scrollTo({top:0}); } setMin(false); syncLayers(); startTrack(); setTimeout(()=>{ map.invalidateSize(); renderField(); requestAnimationFrame(()=>{ const s=S.tour.stops[S.fieldIdx]; if(TRK.ll && hav(TRK.ll,s.ll)<2500) fitVisible([TRK.ll,s.ll]); else viewAt(s.ll,17); }); },80); }
 $('#fMin').onclick = () => { setMin(!$('#field').classList.contains('min')); setTimeout(()=>{ const s=S.tour.stops[S.fieldIdx]; if(!NAV.on && s) viewAt(s.ll); }, 30); };
-$('#fCompass').onclick = enableCompass;
-function closeField(){ stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
+$('#fCompass').onclick = toggleOrient;
+function closeField(){ setHU(false); stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
 $('#openField').onclick = () => openField(firstTodo());
 $('#fClose').onclick = closeField;
 $('#fPrev').onclick = () => { if(S.fieldIdx>0){ S.fieldIdx--; renderField(); $('#fBody').scrollTop=0; } };
@@ -1549,23 +1641,23 @@ function renderField(){
   const t = S.tour, i = S.fieldIdx, s = t.stops[i]; const tt = tourTimes(t);
   const doors = t.stops.reduce((a,x)=>a+x.n,0), done = t.stops.reduce((a,x)=>a+x.recs.filter(r=>S.status[r.id]?.s).length,0);
   $('#fPos').textContent = `Arrêt ${i+1} / ${t.stops.length}`;
-  $('#fEta').textContent = `prévu ${tt.clockAt(tt.legs[i].arr)} · ${done}/${doors} portes faites`;
-  $('#fBar').style.width = (done/doors*100)+'%';
+  $('#fEta').textContent = `${tt.clockAt(tt.legs[i].arr)} · ${done}/${doors} portes`;
+  $('#fBar').style.width = (doors ? done/doors*100 : 0)+'%';
   if(NAV.on && NAV.idx!==i) stopNav();
   $('#fNav').textContent = NAV.on ? 'Arrêter le guidage' : 'Guider';
   $('#fNav').onclick = () => NAV.on ? stopNav() : startNav(i);
   const next = t.stops[i+1];
   const allDone = s.recs.every(r=>S.status[r.id]?.s);
-  if(!NAV.on){ if(TRK.ll && hav(TRK.ll, s.ll) < 2500) fitVisible([TRK.ll, s.ll]); else viewAt(s.ll, Math.max(map.getZoom(),17)); }
+  if(!NAV.on && renderField.idx!==i){ if(TRK.ll && hav(TRK.ll, s.ll) < 2500) fitVisible([TRK.ll, s.ll]); else viewAt(s.ll, Math.max(map.getZoom(),17)); }
+  renderField.idx = i;
   renderTour(false);
   $('#fNext').textContent = i===t.stops.length-1 ? 'Bilan →' : 'Suiv. →';
   $('#fBody').innerHTML = `${allDone?`<div class="donebar"><span>Adresse terminée</span><button class="btn sm" id="fGo">${next?'Arrêt suivant →':'Voir le bilan →'}</button></div>`:''}
     <div class="sub">${esc(s.city)}</div><h3>${esc(s.street)}</h3>
-    <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} avec DPE · le plus récent ${esc(relD(s.last))}</div>
-    <div class="dd" id="fDist" style="margin:-6px 0 10px"></div>
-    <div class="ext"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="${gmapsUrl(s.ll,t.travel)}">Google Maps ↗</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Façade ↗</a></div>
+    <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} · DPE ${esc(relD(s.last))} · <span class="dd" id="fDist"></span></div>
+    <div class="ext two"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Ouvrir dans Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Voir la façade ↗</a></div>
     ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button><button class="btn" data-all="inaccessible">Immeuble inaccessible</button></div>`:''}
-    ${s.recs.map(r=>logementHtml(r,true)).join('')}
+    ${s.recs.map(r=>logementHtml(r,true,true)).join('')}
     ${next?`<p class="hint">Ensuite : ${esc(next.street)} · ${fmtKm(tt.legs[i+1].legD)} · ${fmtDur(tt.legs[i+1].legT)}</p>`:'<p class="hint">Dernier arrêt. Bonne fin de tournée !</p>'}`;
   const refresh = () => { const sc = $('#fBody').scrollTop; renderField(); $('#fBody').scrollTop = sc; };
   bindLogements($('#fBody'), refresh);
