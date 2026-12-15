@@ -196,6 +196,19 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .fieldon #openField{display:none}
 .fmini{display:none;padding:10px 16px;border-bottom:1px solid var(--line);gap:10px;align-items:center}
 .field.min .fmini{display:flex;cursor:pointer}
+.fmini .dot{flex:none;width:58px;height:58px;border-radius:50%;border:0;background:var(--red);box-shadow:0 0 0 5px #e3120b33,0 4px 12px #0004;display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fmini .dot i{width:18px;height:18px;border-radius:50%;background:#fff}
+.fmini .dot.hold{transform:scale(1.12)}
+.fmini .dot.pulse{animation:dotp 1.1s infinite}
+@keyframes dotp{0%{box-shadow:0 0 0 0 #e3120b88}100%{box-shadow:0 0 0 18px #e3120b00}}
+.radial{position:fixed;inset:0;z-index:3200;display:none;background:#0007;-webkit-user-select:none;user-select:none;touch-action:none}
+.radial.on{display:block}
+.radial .rh{position:absolute;right:12px;left:12px;color:#fff;font-weight:700;font-size:15px;text-align:right;text-shadow:0 1px 3px #0008}
+.radial .rh small{display:block;font-weight:500;font-size:13px;opacity:.9}
+.radial .ro{position:absolute;right:12px;width:min(260px,72vw);height:58px;border-radius:14px;background:var(--bg);color:var(--ink);display:flex;align-items:center;gap:12px;padding:0 16px;font-weight:700;font-size:17px;box-shadow:0 6px 18px #0005;transition:transform .08s}
+.radial .ro::before{content:'';width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
+.radial .ro.act{background:var(--c);color:#fff;transform:scale(1.06) translateX(-6px)}
+.radial .ro.act::before{background:#fff}
 .fmini .open{flex:none;background:var(--red);color:#fff;border:0;border-radius:10px;font-weight:700;font-size:14px;padding:0 14px;min-height:44px}
 .arrive{background:var(--slate);color:#fff;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:600;font-size:15.5px;line-height:1.3}
 .arrive small{display:block;font-weight:500;font-size:13px;opacity:.9;margin-top:2px}
@@ -520,7 +533,8 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
 <section class="field" id="field" aria-label="Mode terrain">
   <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><button class="btn sm" id="fCompass" title="Tourner la carte dans le sens où vous regardez">Orienter</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
   <div class="fprog"><i id="fBar"></i></div>
-  <div class="fmini" id="fMini"></div>
+  <div class="fmini" id="fMini"><span class="stopn" id="fMiniN"></span><div id="fMiniTxt" style="flex:1;min-width:0"></div><button class="dot" id="fDot" type="button" aria-label="Maintenir puis glisser vers un statut"><i></i></button></div>
+  <div class="radial" id="radial" aria-hidden="true"></div>
   <div class="fbody" id="fBody"></div>
   <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><button class="btn pri" id="fNav">Guider</button><button class="btn dark" id="fNext">Suiv. →</button></div>
 </section>
@@ -1552,14 +1566,79 @@ async function enableCompass(quiet){
     setTimeout(()=>{ if(TRK.compass==null && HU.on) toast('Pas de boussole sur cet appareil : la carte suivra votre direction de marche'); }, 3500);
   }catch(e){ toast('Boussole indisponible ici'); }
 }
-$('#fMini').onclick = () => { setMin(false); };
+$('#fMini').onclick = e => { if(e.target.closest('#fDot')) return; setMin(false); };
+/* bouton rouge : maintenir, glisser vers un statut, relâcher -> porte suivante / arrêt suivant */
+{
+  const dot = $('#fDot'), rad = $('#radial');
+  const OPTS = [['absent'],['interesse'],['rappel'],['refus'],['_all','Tous absents','#7c8a99']];
+  let st = null;
+  const curDoor = () => { const s = S.tour?.stops[S.fieldIdx]; return s ? {s, r: s.recs.find(r=>!S.status[r.id]?.s)} : {}; };
+  function openMenu(){
+    const {s, r} = curDoor(); if(!s) return close();
+    if(!r){ toast('Toutes les portes de cet arrêt sont faites'); return close(); }
+    const left = s.recs.filter(x=>!S.status[x.id]?.s).length;
+    const opts = OPTS.filter(o=>o[0]!=='_all' || left>1);
+    const b = dot.getBoundingClientRect(); const H = 58, G = 10;
+    let y = b.top - 16;
+    const items = opts.map(o=>{ y -= H; const top = y; y -= G; const k=o[0]; return {k, top, l: o[1]||ST[k].l, c: o[2]||ST[k].c}; });
+    rad.innerHTML = items.map((it,i)=>`<div class="ro" data-i="${i}" style="top:${it.top}px;--c:${it.c}">${esc(it.l)}</div>`).join('')
+      + `<div class="rh" style="top:${y - 52}px">${esc(s.street)}<small>${s.n>1?`Porte ${s.recs.indexOf(r)+1}/${s.n} · `:''}${esc(r.complement_adresse_logement || cap(r.type_batiment) || '')} · DPE ${esc(r.etiquette_dpe||'')}</small></div>`;
+    st.items = items; st.open = true; rad.classList.add('on'); dot.classList.add('hold');
+    try{ navigator.vibrate && navigator.vibrate(15); }catch(e){}
+  }
+  function pick(x, y){
+    if(!st || !st.open) return -1;
+    let hit = -1; st.items.forEach((it,i)=>{ if(y >= it.top - 5 && y <= it.top + 63) hit = i; });
+    rad.querySelectorAll('.ro').forEach((el,i)=>el.classList.toggle('act', i===hit));
+    if(hit!==st.hit && hit>=0){ try{ navigator.vibrate && navigator.vibrate(8); }catch(e){} }
+    st.hit = hit; return hit;
+  }
+  function close(){ rad.classList.remove('on'); rad.innerHTML=''; dot.classList.remove('hold'); if(st) clearTimeout(st.t); st = null; }
+  dot.addEventListener('contextmenu', e => e.preventDefault());
+  dot.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    try{ dot.setPointerCapture(e.pointerId); }catch(_){}
+    st = {x:e.clientX, y:e.clientY, t0:Date.now(), open:false, hit:-1};
+    st.t = setTimeout(()=>{ if(st && !st.open) openMenu(); }, 220);
+  });
+  dot.addEventListener('pointermove', e => {
+    if(!st) return;
+    if(!st.open && Math.hypot(e.clientX-st.x, e.clientY-st.y) > 10) openMenu();
+    if(st) pick(e.clientX, e.clientY);
+  });
+  dot.addEventListener('pointerup', e => {
+    if(!st) return;
+    if(!st.open){ close(); setMin(false); return; } // simple toucher : ouvre la fiche
+    const hit = pick(e.clientX, e.clientY); const it = st.items[hit]; close();
+    if(it) quickStatus(it.k);
+  });
+  dot.addEventListener('pointercancel', close);
+  dot.addEventListener('click', e => e.stopPropagation());
+}
+function quickStatus(k){
+  const t = S.tour, i = S.fieldIdx, s = t.stops[i]; if(!s) return;
+  const todo = s.recs.filter(r=>!S.status[r.id]?.s);
+  if(!todo.length) return;
+  if(k==='_all'){ todo.forEach(r=>setStatus(r.id,'absent',true)); }
+  else setStatus(todo[0].id, k, true);
+  saveStatus(); renderMarkers(); renderList(); renderTrack();
+  const left = s.recs.filter(r=>!S.status[r.id]?.s).length;
+  if(left){ toast(`${k==='_all'?'Tous absents':ST[k].l} ✓ · porte suivante (${left} restante${left>1?'s':''})`, 1800); renderField(); return; }
+  if(i < t.stops.length-1){
+    S.fieldIdx = i+1; renderField();
+    toast(`${k==='_all'?'Tous absents':ST[k].l} ✓ · arrêt ${i+2} : ${t.stops[i+1].street}`, 2200);
+    if(S.guiding) startNav(i+1);
+  } else { renderRecap(); setMin(false); toast('Dernière porte notée : bilan de la tournée', 2200); }
+}
 function setMin(on){ $('#field').classList.toggle('min', on); $('#fMin').textContent = on ? '▴' : '▾'; updMini(); }
 function updMini(){
   const t = S.tour; if(!t || !$('#field').classList.contains('on')) return;
   const s = t.stops[S.fieldIdx]; if(!s) return;
   const d = TRK.ll ? hav(TRK.ll, s.ll) : null;
   const left = s.recs.filter(r=>!S.status[r.id]?.s).length;
-  $('#fMini').innerHTML = `<span class="stopn">${S.fieldIdx+1}</span><div style="flex:1;min-width:0"><div class="ad">${esc(s.street)}</div><div class="sub">${left}/${s.n} porte${s.n>1?'s':''} à faire${d!=null?` · <span class="dd">à ${fmtKm(d)}</span>`:''}</div></div><button class="open" type="button">Noter ▴</button>`;
+  $('#fMiniN').textContent = S.fieldIdx+1;
+  $('#fDot').classList.toggle('pulse', S.arrived===S.fieldIdx && left>0);
+  $('#fMiniTxt').innerHTML = `<div class="ad">${esc(s.street)}</div><div class="sub">${S.arrived===S.fieldIdx && left ? '<b style="color:var(--red)">Arrivé · maintenez le point rouge</b>' : left ? `${left}/${s.n} porte${s.n>1?'s':''} à faire` : 'terminé ✓'}${d!=null?` · <span class="dd">à ${fmtKm(d)}</span>`:''}</div>`;
   const de = $('#fDist'); if(de) de.textContent = d!=null ? `à ${fmtKm(d)} de vous` : '';
 }
 
@@ -1572,7 +1651,7 @@ function arrive(i){
   if(NAV.on) stopNav(true);
   S.arrived = i; S.fieldIdx = i;
   try{ navigator.vibrate && navigator.vibrate([120,60,120]); }catch(e){}
-  setMin(false); renderField(); $('#fBody').scrollTop = 0;
+  setMin(innerWidth<=860); renderField(); $('#fBody').scrollTop = 0; updMini();
 }
 async function startNav(i){
   const t = S.tour, s = t.stops[i];
@@ -1690,7 +1769,7 @@ function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); 
 $('#fMin').onclick = () => { setMin(!$('#field').classList.contains('min')); setTimeout(()=>{ const s=S.tour.stops[S.fieldIdx]; if(!NAV.on && s) viewAt(s.ll); }, 30); };
 $('#fCompass').onclick = toggleOrient;
 $('#mOrient').onclick = toggleOrient;
-function closeField(){ setHU(false); stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
+function closeField(){ S.guiding = false; setHU(false); stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
 $('#openField').onclick = () => openField(firstTodo());
 $('#fClose').onclick = closeField;
 $('#fPrev').onclick = () => { if(S.fieldIdx>0){ S.fieldIdx--; renderField(); $('#fBody').scrollTop=0; } };
@@ -1714,7 +1793,7 @@ function renderField(){
   $('#fBar').style.width = (doors ? done/doors*100 : 0)+'%';
   if(NAV.on && NAV.idx!==i) stopNav();
   $('#fNav').textContent = NAV.on ? 'Arrêter' : 'Guider';
-  $('#fNav').onclick = () => NAV.on ? stopNav() : startNav(i);
+  $('#fNav').onclick = () => { if(NAV.on){ S.guiding = false; stopNav(); } else { S.guiding = true; startNav(i); } };
   const next = t.stops[i+1];
   const allDone = s.recs.every(r=>S.status[r.id]?.s);
   if(!NAV.on && renderField.idx!==i){ if(TRK.ll && hav(TRK.ll, s.ll) < 2500) fitVisible([TRK.ll, s.ll]); else viewAt(s.ll, Math.max(map.getZoom(),17)); }
