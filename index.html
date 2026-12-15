@@ -190,6 +190,18 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .donebar .btn{background:#fff;color:var(--ok);border-color:#fff}
 .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}
 .cta{width:100%;margin:0 0 14px}
+.navbox{background:#1a73e8;color:#fff;padding:12px 16px;display:none}
+.navbox.on{display:block}
+.navbox .ins{font-size:19px;font-weight:700;line-height:1.25}
+.navbox .nsub{font:500 13px var(--mono);opacity:.9;margin-top:4px}
+.navbox .row{margin-top:10px}
+.navbox .btn{background:#ffffff22;border-color:#ffffff55;color:#fff;min-height:36px}
+.navbox details{margin-top:8px;font-size:13.5px}
+.navbox summary{cursor:pointer;font-weight:600}
+.navbox ol{margin:6px 0 0;padding-left:20px;max-height:30vh;overflow:auto}
+.navbox li{padding:3px 0}
+.navbox li.cur{font-weight:700}
+.ext{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 12px}
 .modal{position:fixed;inset:0;z-index:2500;background:#0008;display:none;align-items:center;justify-content:center;padding:16px}
 .modal.on{display:flex}
 .mbox{background:var(--bg);border-radius:16px;padding:20px;width:min(420px,100%);max-height:92vh;overflow:auto;text-align:center}
@@ -431,8 +443,9 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 <section class="field" id="field" aria-label="Mode terrain">
   <div class="fhead"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><span class="sub" id="fEta" style="margin:0"></span><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
   <div class="fprog"><i id="fBar"></i></div>
+  <div class="navbox" id="navBox" aria-live="polite"></div>
   <div class="fbody" id="fBody"></div>
-  <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><a class="btn pri" id="fNav" target="_blank" rel="noopener">Itinéraire</a><button class="btn dark" id="fNext">Suiv. →</button></div>
+  <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><button class="btn pri" id="fNav">Guider</button><button class="btn dark" id="fNext">Suiv. →</button></div>
 </section>
 
 <div class="modal" id="phoneModal" role="dialog" aria-label="Envoyer la tournée sur le téléphone"><div class="mbox">
@@ -980,7 +993,7 @@ function openStop(key, focusId){
   S.selStop = key;
   $('#dTitle').textContent = s.street; $('#dSub').textContent = `${s.city} · ${s.n} DPE · dernier ${relD(s.last)}`;
   const inTour = S.tour && S.tour.stops.some(x=>x.key===key);
-  $('#dBody').innerHTML = `<div class="row" style="margin-bottom:14px"><a class="btn sm dark" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=${SPEED[S.travel].gm}">Itinéraire ↗</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Street View ↗</a><button class="btn sm" id="dTour">${inTour?'Retirer de la tournée':(S.pins||[]).includes(key)?'Épinglée pour la tournée ✓':'+ Ajouter à la tournée'}</button></div>`
+  $('#dBody').innerHTML = `<div class="row" style="margin-bottom:14px"><a class="btn sm dark" target="_blank" rel="noopener" href="${plansUrl(s.ll,S.travel)}">Plans ↗</a><a class="btn sm" target="_blank" rel="noopener" href="${gmapsUrl(s.ll,S.travel)}">Google Maps ↗</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Street View ↗</a><button class="btn sm" id="dTour">${inTour?'Retirer de la tournée':(S.pins||[]).includes(key)?'Épinglée pour la tournée ✓':'+ Ajouter à la tournée'}</button></div>`
     + s.recs.map(r=>logementHtml(r,true)).join('');
   bindLogements($('#dBody'));
   $('#dTour').onclick = () => { inTour ? removeFromTour(key) : addToTour(key); openStop(key); };
@@ -1244,6 +1257,110 @@ function tourText(t){
     t.stops.map((s,i)=>`${i+1}. ${tt.clockAt(tt.legs[i].arr)} · ${s.addr}\n   ${s.recs.map(r=>`DPE ${r.etiquette_dpe} du ${fmtD(r.date_etablissement_dpe)}${r.complement_adresse_logement?' · '+r.complement_adresse_logement:''}`).join('\n   ')}`).join('\n') +
     `\n\nGoogle Maps :\n${gmLinks(t).map(u=>u.url).join('\n')}`;
 }
+/* ---------- liens externes & guidage intégré ---------- */
+const plansUrl = (ll, m) => `https://maps.apple.com/?daddr=${ll[0]},${ll[1]}&dirflg=${m==='car'?'d':'w'}`;
+const gmapsUrl = (ll, m) => `https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=${SPEED[m].gm}`;
+async function getJSON(u){ const r = await fetch(u); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
+const NAV = {on:false, idx:-1, watch:null, me:null, route:null, steps:[], step:0, follow:true, layer:L.layerGroup().addTo(map), last:0, rerouteAt:0};
+map.on('dragstart', () => { if(NAV.on) NAV.follow = false; });
+const DIRS = {left:'à gauche', right:'à droite', 'slight left':'légèrement à gauche', 'slight right':'légèrement à droite', 'sharp left':'franchement à gauche', 'sharp right':'franchement à droite', straight:'tout droit', uturn:'demi-tour'};
+function frStep(st){
+  const m = st.maneuver||{}, d = DIRS[m.modifier]||'', on = st.name ? ` sur ${st.name}` : '';
+  switch(m.type){
+    case 'depart': return `Partez${on}`;
+    case 'arrive': return 'Vous êtes arrivé';
+    case 'roundabout': case 'rotary': case 'roundabout turn': return `Au rond-point, prenez la ${m.exit||1}${(m.exit||1)===1?'re':'e'} sortie${on}`;
+    case 'continue': case 'new name': return m.modifier && m.modifier!=='straight' ? `Continuez ${d}${on}` : `Continuez tout droit${on}`;
+    default: return m.modifier==='straight' ? `Continuez tout droit${on}` : m.modifier==='uturn' ? `Faites demi-tour${on}` : `Tournez ${d}${on}`;
+  }
+}
+function nearestOnLine(p, line){ // returns {d, along}
+  let best = {d:Infinity, along:0}, acc = 0;
+  for(let i=0;i<line.length-1;i++){
+    const a=line[i], b=line[i+1], seg=hav(a,b);
+    const kx=Math.cos(p[0]*Math.PI/180);
+    const ax=(a[1]-p[1])*kx, ay=a[0]-p[0], bx=(b[1]-p[1])*kx, by=b[0]-p[0];
+    const dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy; let tq = L2 ? -(ax*dx+ay*dy)/L2 : 0; tq=Math.max(0,Math.min(1,tq));
+    const q=[a[0]+(b[0]-a[0])*tq, a[1]+(b[1]-a[1])*tq]; const d=hav(p,q);
+    if(d<best.d) best={d, along:acc+seg*tq};
+    acc+=seg;
+  }
+  best.total = acc; return best;
+}
+function geoOnce(){ return new Promise((res,rej)=>{ if(!navigator.geolocation || window.self!==window.top) return rej(); navigator.geolocation.getCurrentPosition(p=>res([p.coords.latitude,p.coords.longitude]), rej, {enableHighAccuracy:true, timeout:10000, maximumAge:5000}); }); }
+async function routeTo(from, to, mode){
+  const sp = SPEED[mode];
+  try{
+    const j = await getJSON(`https://routing.openstreetmap.de/${sp.osrm}/${from[1].toFixed(6)},${from[0].toFixed(6)};${to[1].toFixed(6)},${to[0].toFixed(6)}?overview=full&geometries=geojson&steps=true`);
+    if(j.code!=='Ok') throw 0;
+    const r = j.routes[0];
+    return {line: r.geometry.coordinates.map(c=>[c[1],c[0]]), dist:r.distance, dur:r.duration/60, steps:(r.legs[0].steps||[]).map(st=>({txt:frStep(st), d:st.distance, at:[st.maneuver.location[1], st.maneuver.location[0]]}))};
+  }catch(e){
+    const d = hav(from,to)*sp.k;
+    return {line:[from,to], dist:d, dur:d/(sp.v*1000/60), steps:[{txt:'Suivez la ligne bleue jusqu\'à l\'adresse', d, at:to}], approx:true};
+  }
+}
+function drawNav(){
+  NAV.layer.clearLayers();
+  if(!NAV.route) return;
+  L.polyline(NAV.route.line,{color:'#ffffff',weight:9,opacity:.9}).addTo(NAV.layer);
+  L.polyline(NAV.route.line,{color:'#1a73e8',weight:6,opacity:.95,dashArray:NAV.route.approx?'8 8':null}).addTo(NAV.layer);
+  if(NAV.me) L.circleMarker(NAV.me,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(NAV.layer);
+}
+function renderNav(){
+  const box = $('#navBox'); if(!NAV.on){ box.classList.remove('on'); box.innerHTML=''; return; }
+  const t = S.tour, s = t.stops[NAV.idx], r = NAV.route;
+  if(!r){ box.classList.add('on'); box.innerHTML = `<div class="ins">Calcul de l'itinéraire…</div>`; return; }
+  let remain = r.dist, nextD = r.steps[NAV.step]?.d || 0;
+  if(NAV.me){ const n = nearestOnLine(NAV.me, r.line); remain = Math.max(0, n.total - n.along); const st = r.steps[NAV.step]; if(st) nextD = hav(NAV.me, st.at); }
+  const sp = SPEED[t.travel]; const mins = remain/(sp.v*1000/60)*(r.approx?sp.k:1);
+  const st = r.steps[NAV.step] || {txt:'Vous êtes arrivé'};
+  box.classList.add('on');
+  box.innerHTML = `<div class="ins">${esc(st.txt)}</div>
+    <div class="nsub">${NAV.me?`dans ${fmtKm(nextD)} · `:''}reste ${fmtKm(remain)} · ${fmtDur(mins)} · vers ${esc(s.street)}</div>
+    ${NAV.me?'':'<div class="nsub">Position GPS indisponible : départ calculé depuis l\'arrêt précédent.</div>'}
+    <div class="row"><button class="btn sm" id="navFollow">Recentrer</button><a class="btn sm" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Plans ↗</a><button class="btn sm" id="navStop">Arrêter</button></div>
+    <details><summary>Toutes les étapes (${r.steps.length})</summary><ol>${r.steps.map((x,k)=>`<li class="${k===NAV.step?'cur':''}">${esc(x.txt)} <span style="opacity:.75">· ${fmtKm(x.d)}</span></li>`).join('')}</ol></details>`;
+  $('#navFollow').onclick = () => { NAV.follow = true; map.setView(NAV.me || NAV.route.line[0], 18); };
+  $('#navStop').onclick = stopNav;
+}
+async function startNav(i){
+  const t = S.tour, s = t.stops[i];
+  stopNav(true);
+  Object.assign(NAV, {on:true, idx:i, route:null, steps:[], step:0, follow:true, me:null});
+  $('#fNav').textContent = 'Arrêter le guidage';
+  renderNav();
+  let from = null;
+  try{ from = await geoOnce(); NAV.me = from; }catch(e){ from = i>0 ? t.stops[i-1].ll : t.start.ll; }
+  if(!NAV.on || NAV.idx!==i) return;
+  NAV.route = await routeTo(from, s.ll, t.travel);
+  if(!NAV.on || NAV.idx!==i) return;
+  drawNav(); renderNav();
+  map.fitBounds(L.latLngBounds(NAV.route.line), {padding:[60,70]});
+  if(NAV.me && navigator.geolocation){
+    NAV.watch = navigator.geolocation.watchPosition(p => onNavPos([p.coords.latitude, p.coords.longitude]), ()=>{}, {enableHighAccuracy:true, maximumAge:3000, timeout:20000});
+  }
+}
+async function onNavPos(ll){
+  if(!NAV.on || !NAV.route) return;
+  NAV.me = ll;
+  const r = NAV.route, s = S.tour.stops[NAV.idx];
+  if(hav(ll, s.ll) < 25){ toast('Vous êtes arrivé : '+s.street, 3000); stopNav(); return; }
+  if(nearestOnLine(ll, r.line).d > 50 && Date.now() - NAV.rerouteAt > 20000 && !r.approx){ NAV.rerouteAt = Date.now(); toast('Nouvel itinéraire…', 1500); const nr = await routeTo(ll, s.ll, S.tour.travel); if(!NAV.on) return; NAV.route = nr; NAV.step = 0; }
+  const R2 = NAV.route;
+  while(NAV.step < R2.steps.length-1 && hav(ll, R2.steps[NAV.step].at) < 18) NAV.step++;
+  const n = nearestOnLine(ll, R2.line);
+  for(let k=NAV.step+1;k<R2.steps.length;k++){ const m = nearestOnLine(R2.steps[k].at, R2.line); if(m.along <= n.along + 5) NAV.step = k; else break; }
+  drawNav(); renderNav();
+  if(NAV.follow) map.setView(ll, Math.max(map.getZoom(),17), {animate:true});
+}
+function stopNav(silent){
+  if(NAV.watch!=null && navigator.geolocation) navigator.geolocation.clearWatch(NAV.watch);
+  Object.assign(NAV, {on:false, watch:null, route:null, idx:-1});
+  NAV.layer.clearLayers(); renderNav();
+  const b = $('#fNav'); if(b) b.textContent = 'Guider';
+}
+
 /* ---------- partage de tournée vers le téléphone (lien / QR code) ---------- */
 const APP_URL = 'https://louiisbrb.github.io/DPEFINDER/';
 const b64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -1321,7 +1438,7 @@ function renderSaved(){
    ========================================================= */
 function firstTodo(){ const t=S.tour; if(!t) return 0; const i = t.stops.findIndex(s=>s.recs.some(r=>!S.status[r.id]?.s)); return i<0?0:i; }
 function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860) scrollTo({top:0}); syncLayers(); renderField(); setTimeout(()=>map.invalidateSize(),50); }
-function closeField(){ $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); }
+function closeField(){ stopNav(); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); }
 $('#openField').onclick = () => openField(firstTodo());
 $('#fClose').onclick = closeField;
 $('#fPrev').onclick = () => { if(S.fieldIdx>0){ S.fieldIdx--; renderField(); $('#fBody').scrollTop=0; } };
@@ -1343,15 +1460,18 @@ function renderField(){
   $('#fPos').textContent = `Arrêt ${i+1} / ${t.stops.length}`;
   $('#fEta').textContent = `prévu ${tt.clockAt(tt.legs[i].arr)} · ${done}/${doors} portes faites`;
   $('#fBar').style.width = (done/doors*100)+'%';
-  $('#fNav').href = `https://www.google.com/maps/dir/?api=1&destination=${s.ll[0]},${s.ll[1]}&travelmode=${SPEED[t.travel].gm}`;
+  if(NAV.on && NAV.idx!==i) stopNav();
+  $('#fNav').textContent = NAV.on ? 'Arrêter le guidage' : 'Guider';
+  $('#fNav').onclick = () => NAV.on ? stopNav() : startNav(i);
   const next = t.stops[i+1];
   const allDone = s.recs.every(r=>S.status[r.id]?.s);
-  map.setView(s.ll, Math.max(map.getZoom(),17), {animate:true});
+  if(!NAV.on) map.setView(s.ll, Math.max(map.getZoom(),17), {animate:true});
   renderTour(false);
   $('#fNext').textContent = i===t.stops.length-1 ? 'Bilan →' : 'Suiv. →';
   $('#fBody').innerHTML = `${allDone?`<div class="donebar"><span>Adresse terminée</span><button class="btn sm" id="fGo">${next?'Arrêt suivant →':'Voir le bilan →'}</button></div>`:''}
     <div class="sub">${esc(s.city)}</div><h3>${esc(s.street)}</h3>
     <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} avec DPE · le plus récent ${esc(relD(s.last))}</div>
+    <div class="ext"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Ouvrir dans Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="${gmapsUrl(s.ll,t.travel)}">Google Maps ↗</a></div>
     ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button><button class="btn" data-all="inaccessible">Immeuble inaccessible</button></div>`:''}
     ${s.recs.map(r=>logementHtml(r,true)).join('')}
     ${next?`<p class="hint">Ensuite : ${esc(next.street)} · ${fmtKm(tt.legs[i+1].legD)} · ${fmtDur(tt.legs[i+1].legT)}</p>`:'<p class="hint">Dernier arrêt. Bonne fin de tournée !</p>'}`;
