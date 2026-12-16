@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>FINDPE · tournées de prospection</title>
 <meta name="description" content="Carte des DPE récents (données ADEME), filtres par étiquette et date, tournées de prospection optimisées et suivi porte à porte.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -65,11 +65,13 @@ h2{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 8px;display:fl
 h2:first-child{margin-top:0}
 h2 span{font:500 12px var(--mono);color:var(--mute)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--panel);border-radius:10px;padding:3px;gap:3px}
-.seg button{border:0;background:none;border-radius:8px;padding:8px 4px;font-weight:600;font-size:13.5px;min-height:40px;color:var(--mute)}
+.seg button{border:0;line-height:1.15;background:none;border-radius:8px;padding:8px 4px;font-weight:600;font-size:13.5px;min-height:40px;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px #0002}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);font-weight:500}
+html,body{overflow-x:hidden;overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.leaflet-container{touch-action:none}
 input[type=text],input[type=tel],input[type=email],input[type=search],input[type=date],input[type=number],input[type=time],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 11px;font-size:16px}
 textarea{min-height:80px;resize:vertical}
 input[type=range]{width:100%;accent-color:var(--red);height:32px}
@@ -174,6 +176,15 @@ details.more[open] summary::after{content:'–'}
 .x{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:9px;min-width:42px;height:42px;font-size:20px;flex:none}
 .logement{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
 .lhead{display:flex;gap:10px;align-items:center}
+.locl{margin-top:4px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.locb{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:12px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:99px;padding:2px 8px}
+.locb::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c)}
+.clue{margin:10px 0 0;background:var(--soft);border-radius:12px;padding:8px 12px}
+.clue summary{cursor:pointer;font-weight:650;font-size:14px;color:var(--slate);padding:2px 0}
+.clue dl.kv{grid-template-columns:minmax(0,7.5em) minmax(0,1fr);margin-top:6px}
+.clue ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;line-height:1.45}
+.seg.tgt button{font-size:13px;padding:6px 2px}
+.refh{flex-basis:100%;font:500 12px var(--mono);color:var(--mute);overflow-wrap:anywhere}
 .lhead .badge{width:40px;height:40px;font-size:18px}
 dl.kv{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:13.5px}
 dl.kv dt{color:var(--mute)}
@@ -220,7 +231,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .arrive small{display:block;font-weight:500;font-size:13px;opacity:.9;margin-top:2px}
 .fmini .ad{font-size:17px}
 .grab{border:0;background:var(--panel);border-radius:9px;min-width:44px;height:42px;font-size:16px;font-weight:700;flex:none}
-.dd{font:600 13px var(--mono);color:var(--slate)}
+.dd{font:600 13px var(--mono);color:var(--slate);white-space:nowrap}
 .me{position:relative;width:64px;height:64px}
 .me b{position:absolute;left:23px;top:23px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 1px #0003,0 2px 6px #0005}
 .me i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -28deg,#1a73e888 0deg 56deg,transparent 56deg);display:none;transform-origin:50% 50%}
@@ -231,6 +242,7 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .leaflet-tooltip.curtip::before{border-top-color:var(--ink)}
 .ext{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 .ext.two{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.ext.one{grid-template-columns:1fr!important}
 .ext .btn{padding:9px 6px;font-size:13px}
 .pin.cur{background:var(--red);transform:scale(1.3);box-shadow:0 0 0 5px #e3120b44}
 .donebar{background:var(--ok);color:#fff;border-radius:12px;padding:12px 14px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
@@ -248,6 +260,13 @@ dl.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .fieldon #mOrient{display:inline-flex}
 #mOrient.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top))!important}
+.mplans{flex:none;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:56px;height:50px;padding:0 8px;border-radius:14px;background:var(--soft);color:var(--slate);border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:11.5px;letter-spacing:.01em;-webkit-tap-highlight-color:transparent}
+.mplans:active{transform:scale(.95)}
+.fhead .mplans{height:42px;flex-direction:row;gap:6px;font-size:14px;padding:0 12px;border-radius:10px}
+.navbox .nplans{flex:none;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;border-radius:12px;background:#fff;color:#1a5fd0;text-decoration:none;font-weight:700;font-size:12px}
+.navbox .nplans:active{transform:scale(.95)}
+.fbody h3 a{color:inherit;text-decoration:none}
+.fbody h3 a::after{content:' ↗';font-size:.7em;color:var(--slate)}
 .fmini .stopn{flex:none;min-width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 15px var(--mono)}
 .navbox .row{margin-top:10px}
 .navbox .btn{background:#ffffff22;border-color:#ffffff55;color:#fff;min-height:36px}
@@ -310,6 +329,7 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
 .maphint button{border:0;background:#fff;color:var(--red);border-radius:7px;padding:5px 10px;font-weight:700}
 .legend{position:absolute;left:10px;bottom:22px;z-index:700;background:var(--bg);border-radius:9px;padding:6px 8px;display:flex;gap:3px;box-shadow:0 2px 8px #0002}
 .legend i{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font:700 11px var(--sans);font-style:normal;color:#fff}
+@media(max-width:860px){select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{font-size:16px!important}}
 @media(max-width:860px){.mapwrap{height:46vh;min-height:280px;position:sticky;top:0;z-index:5;order:0}#map{height:100%;position:static}.tabs{top:max(46vh,280px)}}
 .leaflet-container{font:inherit;background:var(--soft)}
 .leaflet-popup-content{margin:12px 14px;font-size:13.5px;line-height:1.4}
@@ -432,7 +452,13 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
         <label class="fld">Au (inclus)<input type="date" id="dTo"></label>
       </div>
 
-      <h2>3 · Étiquette énergie (DPE) <span id="labCount"></span></h2>
+      <h2>3 · Ciblage <span id="targetTxt"></span></h2>
+      <div class="seg tgt" id="target" role="group" aria-label="Ciblage">
+        <button data-t="maison">Maisons</button><button data-t="door">Porte connue</button><button data-t="floor">Étage connu</button><button data-t="all">Tout</button>
+      </div>
+      <p class="hint" id="targetHint" style="margin:6px 0 0"></p>
+
+      <h2>4 · Étiquette énergie (DPE) <span id="labCount"></span></h2>
       <div class="labels" id="labels"></div>
       <div class="chips" id="labPresets" style="margin-top:8px"></div>
 
@@ -561,9 +587,9 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
 </aside>
 
 <section class="field" id="field" aria-label="Mode terrain">
-  <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><button class="btn sm" id="fCompass" title="Tourner la carte dans le sens où vous regardez">Orienter</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
+  <div class="fhead"><button class="grab" id="fMin" aria-label="Réduire ou agrandir le panneau">▾</button><div style="flex:1;min-width:0"><b id="fPos" style="font:600 15px var(--mono);white-space:nowrap"></b><div class="sub" id="fEta" style="margin:0"></div></div><a class="mplans" id="fPlansH" target="_blank" rel="noopener" aria-label="Ouvrir l'adresse dans Plans"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.7 2.3a1 1 0 0 0-1.1-.2l-18 8a1 1 0 0 0 .1 1.9l7.4 2 2 7.3a1 1 0 0 0 1.9.1l8-18a1 1 0 0 0-.3-1.1z"/></svg><span>Plans</span></a><button class="btn sm" id="fCompass" title="Tourner la carte dans le sens où vous regardez">Orienter</button><button class="x" id="fClose" aria-label="Quitter le mode terrain">×</button></div>
   <div class="fprog"><i id="fBar"></i></div>
-  <div class="fmini" id="fMini"><span class="stopn" id="fMiniN"></span><div id="fMiniTxt" style="flex:1;min-width:0"></div><button class="dot" id="fDot" type="button" aria-label="Maintenir puis glisser vers un statut">Noter</button></div>
+  <div class="fmini" id="fMini"><span class="stopn" id="fMiniN"></span><div id="fMiniTxt" style="flex:1;min-width:0"></div><a class="mplans" id="fPlans" target="_blank" rel="noopener" aria-label="Ouvrir l'adresse dans Plans"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.7 2.3a1 1 0 0 0-1.1-.2l-18 8a1 1 0 0 0 .1 1.9l7.4 2 2 7.3a1 1 0 0 0 1.9.1l8-18a1 1 0 0 0-.3-1.1z"/></svg><span>Plans</span></a><button class="dot" id="fDot" type="button" aria-label="Maintenir puis glisser vers un statut">Noter</button></div>
   <div class="radial" id="radial" aria-hidden="true"></div>
   <div class="fbody" id="fBody"></div>
   <div class="ffoot"><button class="btn" id="fPrev">← Préc.</button><button class="btn pri" id="fNav">Guider</button><button class="btn dark" id="fNext">Suiv. →</button></div>
@@ -614,6 +640,9 @@ const ST = {
 const SELECT = ['numero_dpe','date_etablissement_dpe','date_visite_diagnostiqueur','date_reception_dpe','date_fin_validite_dpe','etiquette_dpe','etiquette_ges','adresse_ban','numero_voie_ban','nom_rue_ban','code_postal_ban','nom_commune_ban','code_insee_ban','identifiant_ban','score_ban','statut_geocodage','adresse_brut','complement_adresse_logement','complement_adresse_batiment','_geopoint','type_batiment','surface_habitable_logement','surface_habitable_immeuble','nombre_appartement','annee_construction','periode_construction','numero_etage_appartement','nombre_niveau_logement','type_energie_principale_chauffage','type_installation_chauffage','type_generateur_chauffage_principal','type_energie_principale_ecs','type_ventilation','conso_5_usages_par_m2_ep','emission_ges_5_usages_par_m2','cout_total_5_usages','cout_chauffage','qualite_isolation_enveloppe','qualite_isolation_murs','qualite_isolation_menuiseries','qualite_isolation_plancher_bas','qualite_isolation_plancher_haut_toit_terrasse','methode_application_dpe','modele_dpe'];
 const SPEED = {foot:{v:4.5,k:1.3,l:'à pied',osrm:'routed-foot/route/v1/foot',gm:'walking'},bike:{v:14,k:1.3,l:'à vélo',osrm:'routed-bike/route/v1/bike',gm:'bicycling'},car:{v:24,k:1.4,l:'en voiture',osrm:'routed-car/route/v1/driving',gm:'driving',extra:1.5}};
 
+/* page fixe sur iPhone : on bloque le zoom de la page (pincer, double-tap), la carte garde ses gestes */
+['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive:false}));
+document.addEventListener('touchmove', e => { if(e.touches.length > 1 && !e.target.closest('.leaflet-container')) e.preventDefault(); }, {passive:false});
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -663,7 +692,7 @@ const S = {
 const savePrefs = () => store.set('prefs', {
   zone:S.zone, center:S.center, centerLabel:S.centerLabel, radius:S.radius, poly:S.poly,
   commune:S.commune ? {...S.commune, contour:null} : null,
-  labels:[...S.labels], ges:[...S.ges], types:[...S.types], travel:S.travel, prio:S.prio,
+  labels:[...S.labels], ges:[...S.ges], types:[...S.types], travel:S.travel, prio:S.prio, target:S.target,
   dFrom:$('#dFrom').value, dTo:$('#dTo').value, dField:$('#dField').value, budget:+$('#budget').value, perDoor:+$('#perDoor').value, cap:+$('#cap').value,
   sMin:$('#sMin').value, sMax:$('#sMax').value, yMin:$('#yMin').value, yMax:$('#yMax').value, energy:$('#energy').value,
   precise:$('#precise').checked, hideDone:$('#hideDone').checked, maxN:$('#maxN').value, dsExist:$('#dsExist').checked, dsNeuf:$('#dsNeuf').checked, loop:$('#loop').checked
@@ -808,7 +837,7 @@ function polyArea(p){ // m² approx
   return Math.abs(a/2);
 }
 function inPoly(pt, poly){ let ins=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1]; if(((yi>pt[0])!==(yj>pt[0])) && (pt[1] < (xj-xi)*(pt[0]-yi)/(yj-yi)+xi)) ins=!ins; } return ins; }
-function drawTmpPoly(){ drawLayer.clearLayers(); if(!tmpPoly.length) return; L.polyline(tmpPoly.length>2?[...tmpPoly,tmpPoly[0]]:tmpPoly,{color:'#e3120b',weight:2,dashArray:'4 4'}).addTo(drawLayer); tmpPoly.forEach(ll=>L.circleMarker(ll,{radius:5,color:'#e3120b',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(drawLayer)); $('#maphintTxt').textContent = `${tmpPoly.length} point${tmpPoly.length>1?'s':''} · cliquez pour ajouter`; }
+function drawTmpPoly(){ drawLayer.clearLayers(); if(!tmpPoly.length) return; L.polyline(tmpPoly.length>2?[...tmpPoly,tmpPoly[0]]:tmpPoly,{color:'#e3120b',weight:2}).addTo(drawLayer); tmpPoly.forEach(ll=>L.circleMarker(ll,{radius:5,color:'#e3120b',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(drawLayer)); $('#maphintTxt').textContent = `${tmpPoly.length} point${tmpPoly.length>1?'s':''} · cliquez pour ajouter`; }
 function finishPoly(){ if(tmpPoly.length<3){ toast('Il faut au moins 3 points'); return; } S.poly = tmpPoly.slice(); tmpPoly=[]; drawLayer.clearLayers(); setMapMode(null); drawZone(true); savePrefs(); }
 
 $$('#zoneMode button').forEach(b => b.onclick = () => setZone(b.dataset.z));
@@ -912,7 +941,8 @@ function buildParams(){
   if(t) p.set(fld+'_lte', t);
   if(S.labels.size && S.labels.size<7) p.set('etiquette_dpe_in', [...S.labels].join(','));
   if(S.ges.size && S.ges.size<7) p.set('etiquette_ges_in', [...S.ges].join(','));
-  if(S.types.size && S.types.size<3) p.set('type_batiment_in', [...S.types].join(','));
+  if(S.target==='maison') p.set('type_batiment_in', 'maison');
+  else if(S.types.size && S.types.size<3) p.set('type_batiment_in', [...S.types].join(','));
   const z = S.zone;
   if(z==='circle'){ if(!S.center) throw new Error('Choisissez d\'abord le centre de la zone (adresse, position ou clic sur la carte).'); p.set('geo_distance', `${S.center[1]},${S.center[0]},${S.radius}`); }
   else if(z==='poly'){ if(!S.poly||S.poly.length<3) throw new Error('Dessinez d\'abord la zone sur la carte.'); const la=S.poly.map(q=>q[0]), lo=S.poly.map(q=>q[1]); p.set('bbox', [Math.min(...lo),Math.min(...la),Math.max(...lo),Math.max(...la)].join(',')); }
@@ -943,6 +973,30 @@ function norm(r, ds){
 }
 function stopKey(r){ return r.identifiant_ban ? r.identifiant_ban+'|'+(r.adresse_ban||'') : (r.adresse_ban || r.adresse_brut || r.id) + '|' + (r.ll?r.ll.map(v=>v.toFixed(5)).join(','):''); }
 const worstIdx = l => LABELS.indexOf(l);
+/* Où frapper ? maison = 1 foyer ; appartement = étage et/ou porte lus dans le complément d'adresse ; DPE d'immeuble = aucun foyer précis */
+const DOORRX = /(porte|pte|lot\b|appt|apt\b|appartement|logement|n°|num[ée]ro|gauche|droite|\bface\b|\bfond\b|chambre|\bbat|\besc)/i;
+function locate(r){
+  if(r._loc) return r._loc;
+  const t = r.type_batiment, c = String(r.complement_adresse_logement||'').trim();
+  let lvl, floor = null;
+  if(/\b(rdc|rdch|rez)/i.test(c)) floor = 0;
+  else { const m = c.match(/(?:[ée]tage|niveau|etg|\br\s*\+)\s*:?\s*(\d{1,2})\b/i) || c.match(/\b(\d{1,2})\s*(?:[èe]me\s*)?[ée]tage/i) || c.match(/\b(\d{1,2})\s*(?:er|ère|ere|[èe]me|i[èe]me|e|°)(?![a-z])/i); if(m) floor = +m[1]; }
+  const door = DOORRX.test(c);
+  if(t==='maison') lvl = 'door';
+  else if(t==='immeuble') lvl = 'none';
+  else lvl = door && (floor!=null || /porte|pte|lot\b|appt\s*\d|apt\s*\d|n°/i.test(c)) && !/^appart/i.test(c.replace(/\s*au\s.*$/i,'').trim()) || /porte|pte\b|lot\b|n°/i.test(c) && floor!=null ? 'door' : floor!=null ? 'floor' : door ? 'floor' : 'none';
+  const where = t==='maison' ? 'Maison' : t==='immeuble' ? 'Tout l\'immeuble' : [floor===0 ? 'RDC' : floor!=null ? `${floor}${floor===1?'er':'e'} étage` : null].filter(Boolean).join('');
+  return r._loc = {lvl, floor, where};
+}
+const LOC = {door:{l:'Porte identifiée', c:'#0a8f5a'}, floor:{l:'Étage connu', c:'#c98a00'}, none:{l:'Appartement non localisé', c:'#8a96a3'}};
+const locBadge = r => { const x = locate(r); const l = r.type_batiment==='maison' ? 'Maison' : r.type_batiment==='immeuble' ? 'DPE de tout l\'immeuble' : LOC[x.lvl].l; return `<span class="locb" style="--c:${LOC[x.lvl].c}">${esc(l)}</span>`; };
+S.target = prefs.target || 'floor';
+const TGT = {maison:'Tournée maisons : uniquement les maisons individuelles, une seule famille derrière chaque porte.', door:'Seulement les maisons et les appartements dont la porte est indiquée (étage + porte, n° de lot…).', floor:'Maisons et appartements dont on connaît au moins l\'étage. Les DPE d\'immeuble entier et les appartements sans étage sont écartés.', all:'Tous les DPE, y compris ceux où l\'on ne sait pas quel appartement est concerné.'};
+function setTarget(v){ const was = S.target; S.target = v; segSet('#target','t',v); $('#targetHint').textContent = TGT[v]; savePrefs();
+  if(!S.records.length) return;
+  if(was==='maison' && v!=='maison' && S.lastQuery?.maison){ toast('Relancez la recherche pour voir aussi les appartements', 2600); }
+  applyClient(); }
+$$('#target button').forEach(b=>b.onclick=()=>setTarget(b.dataset.t));
 
 async function search(){
   let params;
@@ -960,12 +1014,13 @@ async function search(){
       rows = rows.concat(res.rows.map(r=>norm(r,ds))); totals += res.total;
     }
     S.rawTotal = totals;
-    S.lastQuery = {when: new Date().toISOString(), totals, loaded: rows.length, max};
+    S.lastQuery = {when: new Date().toISOString(), totals, loaded: rows.length, max, maison: S.target==='maison'};
     S.records = rows;
     applyClient();
     $('#searchMsg').innerHTML = totals > rows.length
       ? `<div class="note">${fmtN(totals)} DPE correspondent, ${fmtN(rows.length)} chargés (les plus récents). Réduisez la zone ou la période pour tout voir.</div>`
       : '';
+    if(S.dropped) $('#searchMsg').innerHTML += `<div class="note">${fmtN(S.dropped)} DPE écartés par le ciblage (immeuble entier, appartement sans étage ou adresse imprécise). Choisissez « Tout » au point 3 (Ciblage) pour les voir.</div>`;
     switchTab('list');
     toast(`${fmtN(S.stops.length)} adresses · ${fmtN(S.filtered.length)} DPE`);
   }catch(e){
@@ -985,6 +1040,10 @@ function applyClient(){
   if(en) rows = rows.filter(r=>String(r.type_energie_principale_chauffage||'').includes(en));
   if(precise) rows = rows.filter(r=>/(à l.adresse|housenumber)/i.test(r.statut_geocodage||'') && (r.score_ban==null || r.score_ban>=0.5) && r.numero_voie_ban);
   if(hide) rows = rows.filter(r=>{ const s=S.status[r.id]; return !s || !s.s || s.s==='absent' || s.s==='rappel'; });
+  const tg = S.target||'floor', before = rows.length;
+  if(tg==='maison') rows = rows.filter(r=>r.type_batiment==='maison' && /(à l.adresse|housenumber)/i.test(r.statut_geocodage||'') && r.numero_voie_ban);
+  else if(tg!=='all') rows = rows.filter(r=>{ const l = locate(r).lvl; return (l==='door' || (tg==='floor' && l==='floor')) && /(à l.adresse|housenumber)/i.test(r.statut_geocodage||'') && r.numero_voie_ban; });
+  S.dropped = before - rows.length;
   S.filtered = rows;
   S.byId = new Map(rows.map(r=>[r.id,r]));
   const g = new Map();
@@ -1020,7 +1079,7 @@ function renderMarkers(){
     const l = LABELS[s.worst] || 'D';
     const st = stopStatus(s);
     const ring = st && st!=='partiel' ? ST[st].c : st==='partiel' ? '#7c8a99' : '#ffffff';
-    const m = L.circleMarker(s.ll,{radius: Math.min(14, 6 + Math.sqrt(s.n)*1.6), fillColor: LCOL[l], fillOpacity: st && st!=='rappel' ? .45 : .95, color: ring, weight: st ? 3.5 : 1.5});
+    const m = L.circleMarker(s.ll,{radius: Math.min(14, 6 + Math.sqrt(s.n)*1.6), fillColor: LCOL[l], fillOpacity: st && st!=='rappel' && st!=='absent' ? .45 : .95, color: ring, weight: st ? 3.5 : 1.5});
     m.bindPopup(()=>popupHtml(s),{maxWidth:300});
     m.on('popupopen',()=>{ const b = document.querySelector('.leaflet-popup [data-open]'); if(b) b.onclick=()=>openStop(s.key); const t=document.querySelector('.leaflet-popup [data-totour]'); if(t) t.onclick=()=>{ addToTour(s.key); map.closePopup(); }; });
     m.addTo(dpeLayer); s.marker = m;
@@ -1076,7 +1135,7 @@ function renderList(){
         <div><div class="ad">${esc(s.street)}</div><div class="sub">${esc(s.city)}${r0.complement_adresse_logement && s.n===1?' · '+esc(r0.complement_adresse_logement):''}</div>
           ${s.n>1?`<div class="minis">${s.recs.slice(0,14).map(r=>`<span class="mini${DARKTXT.has(r.etiquette_dpe)?' dk':''}" style="background:${LCOL[r.etiquette_dpe]||'#999'}">${esc(r.etiquette_dpe)}</span>`).join('')}</div>`:''}
           <div class="meta">${r0.type_batiment?`<span>${esc(cap(r0.type_batiment))}</span>`:''}${r0.surface_habitable_logement?`<span>${fmtN(r0.surface_habitable_logement)} m²</span>`:''}${r0.annee_construction?`<span>${r0.annee_construction}</span>`:r0.periode_construction?`<span>${esc(r0.periode_construction)}</span>`:''}${r0.type_energie_principale_chauffage?`<span>${esc(r0.type_energie_principale_chauffage)}</span>`:''}${S.sort==='dist'?`<span>${fmtKm(hav(rp,s.ll))}</span>`:''}</div>
-          ${sst?`<span class="st" style="--c:${sst==='partiel'?'#7c8a99':ST[sst].c}">${sst==='partiel'?'En partie prospecté':ST[sst].l}</span>`:''}${inTour?'<span class="st" style="--c:var(--ink);margin-left:4px">Dans la tournée</span>':''}
+          ${s.n===1?locBadge(r0)+' ':''}${sst?`<span class="st" style="--c:${sst==='partiel'?'#7c8a99':ST[sst].c}">${sst==='partiel'?'En partie prospecté':ST[sst].l}</span>`:''}${inTour?'<span class="st" style="--c:var(--ink);margin-left:4px">Dans la tournée</span>':''}
         </div>
         <div class="date">${esc(fmtD(s.last))}<small>${esc(relD(s.last))}</small></div></div>`;
     }).join('');
@@ -1109,6 +1168,27 @@ function statusButtons(id){
   const b = k => `<button data-s="${k}" style="--c:${ST[k].c}" aria-pressed="${cur===k}">${ST[k].l}</button>`;
   return `<div class="stbtns" data-id="${esc(id)}">${PRIM.map(b).join('')}<div class="stmore${SEC.includes(cur)?' on':''}">${SEC.map(b).join('')}</div></div>`;
 }
+/* la référence du dossier saisie par le diagnostiqueur contient parfois le nom du client ou de l'agence */
+function refHint(r){ const v = String(r.complement_adresse_batiment||'').trim(); if(!v || !/[a-zà-ÿ]{3,}/i.test(v.replace(/\b(imo|dpe|maj|lot|ex|dl|bat|esc)\b/gi,''))) return ''; return `<div class="refh">Réf. dossier : ${esc(v)}</div>`; }
+function clues(r){
+  if(r.type_batiment!=='appartement') return '';
+  const c = String(r.complement_adresse_logement||''), x = locate(r);
+  const tp = (c.match(/\b([tf])\s?(\d)\b/i)||[])[2] || (/studio/i.test(c) ? '1' : null);
+  const coll = /collectif/i.test(r.type_installation_chauffage||'');
+  const L = [
+    ['Étage', x.floor===0 ? 'Rez-de-chaussée' : x.floor!=null ? `${x.floor}${x.floor===1?'er':'e'} étage` : null],
+    ['Complément', c || null],
+    ['Taille', [tp ? (tp==='1'?'Studio / T1':'T'+tp) : null, r.surface_habitable_logement ? fmtN(r.surface_habitable_logement)+' m²' : null].filter(Boolean).join(' · ') || null],
+    ['Chauffage', [r.type_energie_principale_chauffage, coll ? 'collectif' : r.type_installation_chauffage ? 'individuel' : null].filter(Boolean).join(' · ') || null],
+    ['Immeuble', [r.annee_construction || r.periode_construction, r.nombre_appartement>1 ? r.nombre_appartement+' logements' : null, r.nombre_niveau_logement>1 ? 'duplex' : null].filter(Boolean).join(' · ') || null],
+  ].filter(([,v])=>v);
+  const tips = [];
+  if(x.floor!=null) tips.push(`montez au ${x.floor===0?'rez-de-chaussée':x.floor+(x.floor===1?'er':'e')+' étage'} et repérez ${/gauche/i.test(c)?'la porte de gauche':/droite/i.test(c)?'la porte de droite':/face|fond/i.test(c)?'la porte du fond / en face':'les portes du palier'}`);
+  if(r.surface_habitable_logement) tips.push(`cherchez un ${tp?'T'+tp+' ':''}d'environ ${fmtN(r.surface_habitable_logement)} m²`);
+  tips.push('regardez boîtes aux lettres et interphone : nom nouveau, étiquette d\'agence, logement vide');
+  tips.push('demandez au gardien ou à un voisin quel logement vient d\'être vendu ou loué');
+  return `<details class="clue"><summary>Trouver le bon appartement</summary><dl class="kv">${L.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><ul>${tips.map(t=>`<li>${esc(t.charAt(0).toUpperCase()+t.slice(1))}</li>`).join('')}</ul><p class="hint" style="margin:6px 0 0">Un DPE récent signale presque toujours une vente ou une location en cours.</p></details>`;
+}
 function logementHtml(r, full, compact){
   const st = S.status[r.id] || {};
   const kv = [
@@ -1124,7 +1204,8 @@ function logementHtml(r, full, compact){
     ['Méthode', r.methode_application_dpe], ['Adresse saisie', r.adresse_brut], ['Géocodage', r.statut_geocodage ? `${r.statut_geocodage}${r.score_ban!=null?' (score '+fmtN(r.score_ban,2)+')':''}` : null], ['Base', r._ds==='neuf'?'Logements neufs':'Logements existants']
   ].filter(([,v])=>v!=null && v!=='');
   return `<div class="logement" data-id="${esc(r.id)}">
-    <div class="lhead">${labBadge(r.etiquette_dpe)}<div style="flex:1"><div class="ad">${esc(r.complement_adresse_logement || cap(r.type_batiment) || 'Logement')}</div><div class="sub">DPE du ${esc(fmtD(r.date_etablissement_dpe))} · ${gesMini(r.etiquette_ges)}</div></div></div>
+    <div class="lhead">${labBadge(r.etiquette_dpe)}<div style="flex:1"><div class="ad">${esc(r.complement_adresse_logement || cap(r.type_batiment) || 'Logement')}</div><div class="sub">DPE du ${esc(fmtD(r.date_etablissement_dpe))} · ${gesMini(r.etiquette_ges)}</div><div class="locl">${locBadge(r)}${locate(r).where && r.type_batiment==='appartement' && !/[ée]tage|rdc|niveau/i.test(r.complement_adresse_logement||'') ? ` <b>${esc(locate(r).where)}</b>` : ''}${refHint(r)}</div></div></div>
+    ${!st.s ? clues(r) : ''}
     ${statusButtons(r.id)}
     ${st.s==='interesse' ? contactLine(r.id) : ''}
     <div class="lfoot">${st.s==='interesse'?`<button class="lnk" data-contact="${esc(r.id)}">${st.ct?'Modifier les coordonnées':'+ Coordonnées'}</button>`:''}${st.note?'':'<button class="lnk" data-addnote>+ Note</button>'}</div>
@@ -1141,7 +1222,7 @@ function bindLogements(root, after){
     const a = lg.querySelector('[data-addnote]'); if(a) a.onclick = () => { const l = lg.querySelector('.lnote'); l.hidden = false; a.remove(); l.querySelector('textarea').focus(); };
   });
   root.querySelectorAll('.stbtns').forEach(g=>g.onclick=e=>{ const b=e.target.closest('button[data-s]'); if(!b) return; setStatus(g.dataset.id, b.dataset.s); g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', S.status[g.dataset.id]?.s===x.dataset.s)); after&&after(); if(S.status[g.dataset.id]?.s==='interesse' && b.dataset.s==='interesse') openContact(g.dataset.id, after); });
-  root.querySelectorAll('textarea[data-note]').forEach(t=>t.oninput=()=>{ const id=t.dataset.note; const s=S.status[id]||{s:null,h:[]}; s.note=t.value; s.u=Date.now(); const r=S.byId.get(id)||findRecord(id); if(r){ s.a=r.adresse_ban||r.adresse_brut; s.c=r.complement_adresse_logement||''; s.l=r.etiquette_dpe; s.d=r.date_etablissement_dpe; s.ll=r.ll; } S.status[id]=s; if(!s.s && !s.note) delete S.status[id]; clearTimeout(t._t); t._t=setTimeout(()=>{ saveStatus(); renderTrack(); },400); });
+  root.querySelectorAll('textarea[data-note]').forEach(t=>t.oninput=()=>{ const id=t.dataset.note; const s=S.status[id]||{s:null,h:[]}; s.note=t.value; s.u=Date.now(); const r=S.byId.get(id)||findRecord(id); if(r){ s.a=r.adresse_ban||r.adresse_brut; s.c=r.complement_adresse_logement||''; s.l=r.etiquette_dpe; s.d=r.date_etablissement_dpe; s.ll=r.ll; } S.status[id]=s; if(!s.s && !s.note && !s.ct) delete S.status[id]; clearTimeout(t._t); t._t=setTimeout(()=>{ saveStatus(); renderTrack(); },400); });
 }
 function setStatus(id, s, batch){
   const cur = S.status[id] || {h:[]};
@@ -1149,7 +1230,7 @@ function setStatus(id, s, batch){
   cur.u = Date.now();
   const r = S.byId.get(id) || findRecord(id);
   if(r){ cur.a = r.adresse_ban || r.adresse_brut; cur.c = r.complement_adresse_logement || ''; cur.l = r.etiquette_dpe; cur.d = r.date_etablissement_dpe; cur.ll = r.ll; }
-  if(!cur.s && !cur.note) delete S.status[id]; else S.status[id] = cur;
+  if(!cur.s && !cur.note && !cur.ct) delete S.status[id]; else S.status[id] = cur;
   if(batch) return;
   saveStatus(); renderMarkers(); renderList(); renderTrack(); if(S.tour && !$('#field').classList.contains('on')) renderTour(false);
   if(cur.s) toast(`${ST[s].l} · enregistré`, 1400);
@@ -1199,7 +1280,7 @@ function openContact(id, done){
   $('#cLater').onclick = () => finish(false);
 }
 function findRecord(id){ if(S.tour) for(const s of S.tour.stops) for(const r of s.recs) if(r.id===id) return r; return null; }
-function openStop(key, focusId){
+function openStop(key, focusId, quiet){
   const s = S.stopByKey?.get(key) || S.tour?.stops.find(x=>x.key===key);
   if(!s) return;
   S.selStop = key;
@@ -1207,10 +1288,11 @@ function openStop(key, focusId){
   const inTour = S.tour && S.tour.stops.some(x=>x.key===key);
   $('#dBody').innerHTML = `<div class="row" style="margin-bottom:14px"><a class="btn sm dark" target="_blank" rel="noopener" href="${plansUrl(s.ll,S.travel)}">Plans ↗</a><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Façade ↗</a><button class="btn sm" id="dTour">${inTour?'Retirer de la tournée':(S.pins||[]).includes(key)?'Épinglée pour la tournée ✓':'+ Ajouter à la tournée'}</button></div>`
     + s.recs.map(r=>logementHtml(r,true)).join('');
-  bindLogements($('#dBody'));
+  bindLogements($('#dBody'), () => { const sc = $('#dBody').scrollTop; openStop(key, null, true); $('#dBody').scrollTop = sc; });
   $('#dTour').onclick = () => { inTour ? removeFromTour(key) : addToTour(key); openStop(key); };
   $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden','false');
   if(focusId){ const el = $('#dBody').querySelector(`[data-id="${CSS.escape(focusId)}"]`); if(el){ el.scrollIntoView({block:'start'}); el.style.borderColor='var(--ink)'; } }
+  if(quiet) return;
   map.setView(s.ll, Math.max(map.getZoom(),17), {animate:true});
   renderList();
 }
@@ -1235,7 +1317,7 @@ function syncLayers(){ const hide = (S.tour && $('#onlyTour').checked) || $('#fi
 const segSet = (sel, attr, val) => $$(sel+' button').forEach(b=>b.setAttribute('aria-pressed', b.dataset[attr]===val));
 $$('#travel button').forEach(b=>b.onclick=()=>{ S.travel=b.dataset.m; segSet('#travel','m',S.travel); savePrefs(); });
 $$('#prio button').forEach(b=>b.onclick=()=>{ S.prio=b.dataset.p; segSet('#prio','p',S.prio); savePrefs(); });
-segSet('#travel','m',S.travel); segSet('#prio','p',S.prio);
+segSet('#travel','m',S.travel); segSet('#prio','p',S.prio); setTarget(S.target);
 $$('#startMode button').forEach(b=>b.onclick=()=>{
   S.startMode=b.dataset.s; segSet('#startMode','s',S.startMode);
   if(S.startMode==='center'){ S.start=null; renderStart(); }
@@ -1262,12 +1344,13 @@ function stopScore(s, startLL){
   const rec = Math.max(...s.recs.map(r=>Math.exp(-ageDays(r[fld])/21)));
   const worst = s.worst/6;
   const doors = s.n;
-  switch(S.prio){
+  const find = Math.max(...s.recs.map(r=>({door:1.4, floor:1, none:.35})[locate(r).lvl]));
+  return find * (()=>{ switch(S.prio){
     case 'worst': return (0.3+worst*2) * (1+Math.log2(doors)) + rec*.3;
     case 'doors': return doors + rec*.5;
     case 'near': return 1 + rec*.2;
     default: return (0.2+rec*2) * (1+Math.log2(doors)*.6) + worst*.3;
-  }
+  } })();
 }
 function routeTime(seq, start, loop, per){
   let t = 0, prev = start; const sp = SPEED[S.travel];
@@ -1463,9 +1546,9 @@ async function fetchOSRM(){
 const csvCell = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
 function exportTourCsv(t){
   const tt = tourTimes(t);
-  const head = ['Ordre','Heure prévue','Adresse','Complément logement','Étiquette DPE','Étiquette GES','Date DPE','Type','Surface m²','Année construction','Chauffage','Conso kWh/m²/an','N° DPE','Latitude','Longitude','Statut','Notes'];
+  const head = ['Ordre','Heure prévue','Adresse','Complément logement','Étiquette DPE','Étiquette GES','Date DPE','Type','Surface m²','Année construction','Chauffage','Conso kWh/m²/an','N° DPE','Latitude','Longitude','Statut','Nom','Téléphone','Suite','Notes'];
   const rows = [];
-  t.stops.forEach((s,i)=>s.recs.forEach(r=>{ const x=S.status[r.id]||{}; rows.push([i+1, tt.clockAt(tt.legs[i].arr), r.adresse_ban||r.adresse_brut, r.complement_adresse_logement, r.etiquette_dpe, r.etiquette_ges, r.date_etablissement_dpe, r.type_batiment, r.surface_habitable_logement, r.annee_construction||r.periode_construction, r.type_energie_principale_chauffage, r.conso_5_usages_par_m2_ep, r.numero_dpe, s.ll[0], s.ll[1], ST[x.s]?.l||'', x.note||'']); }));
+  t.stops.forEach((s,i)=>s.recs.forEach(r=>{ const x=S.status[r.id]||{}; rows.push([i+1, tt.clockAt(tt.legs[i].arr), r.adresse_ban||r.adresse_brut, r.complement_adresse_logement, r.etiquette_dpe, r.etiquette_ges, r.date_etablissement_dpe, r.type_batiment, r.surface_habitable_logement, r.annee_construction||r.periode_construction, r.type_energie_principale_chauffage, r.conso_5_usages_par_m2_ep, r.numero_dpe, s.ll[0], s.ll[1], ST[x.s]?.l||'', x.ct?.nom||'', x.ct?.tel||'', x.ct?suiteTxt(x.ct):'', x.note||'']); }));
   dl(`tournee-dpe-${iso(today())}.csv`, '﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
 }
 function tourText(t){
@@ -1537,7 +1620,7 @@ function renderNav(){
   document.body.classList.toggle('navon', NAV.on);
   if(!NAV.on){ box.classList.remove('on'); box.innerHTML=''; return; }
   const t = S.tour, s = t.stops[NAV.idx], r = NAV.route;
-  if(!r){ box.classList.add('on'); box.innerHTML = `<div class="arr">…</div><div class="nt"><div class="ins">Calcul de l'itinéraire vers ${esc(s.street)}</div></div>`; navH(); return; }
+  if(!r){ box.classList.add('on'); box.innerHTML = `<div class="arr">…</div><div class="nt"><div class="ins">Calcul de l'itinéraire vers ${esc(s.street)}</div></div><a class="nplans" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21.7 2.3a1 1 0 0 0-1.1-.2l-20 8a1 1 0 0 0 .1 1.9l7.4 2 2 7.3a1 1 0 0 0 1.9.1l8-20a1 1 0 0 0-.3-1.1z"/></svg><span>Plans</span></a>`; navH(); return; }
   let remain = r.dist, nextD = r.steps[NAV.step]?.d || 0;
   if(NAV.me){ const n = nearestOnLine(NAV.me, r.line); remain = Math.max(0, n.total - n.along); const st = r.steps[NAV.step]; if(st) nextD = hav(NAV.me, st.at); }
   const sp = SPEED[t.travel]; const mins = remain/(sp.v*1000/60)*(r.approx?sp.k:1);
@@ -1546,8 +1629,9 @@ function renderNav(){
   box.innerHTML = `<div class="arr">${st.ic||'↑'}</div><div class="nt">
     <div class="dist">${NAV.me ? fmtKm(nextD) : fmtKm(remain)}</div>
     <div class="ins">${esc(st.txt)}</div>
-    <div class="nsub">${fmtKm(remain)} · ${fmtDur(mins)} · arrêt ${NAV.idx+1} : ${esc(s.street)}</div></div>`;
-  box.onclick = () => { NAV.follow = true; if(NAV.me) viewAt(NAV.me, Math.max(map.getZoom(),17)); };
+    <div class="nsub">${fmtKm(remain)} · ${fmtDur(mins)} · arrêt ${NAV.idx+1} : ${esc(s.street)}</div></div>
+    <a class="nplans" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}" aria-label="Continuer dans Plans"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21.7 2.3a1 1 0 0 0-1.1-.2l-20 8a1 1 0 0 0 .1 1.9l7.4 2 2 7.3a1 1 0 0 0 1.9.1l8-20a1 1 0 0 0-.3-1.1z"/></svg><span>Plans</span></a>`;
+  box.onclick = e => { if(e.target.closest('a')) return; NAV.follow = true; if(NAV.me) viewAt(NAV.me, Math.max(map.getZoom(),17)); };
   navH();
 }
 function navH(){ const h = $('#navBox').offsetHeight; document.documentElement.style.setProperty('--navh', h+'px'); }
@@ -1654,7 +1738,7 @@ async function enableCompass(quiet){
     setTimeout(()=>{ if(TRK.compass==null && HU.on) toast('Pas de boussole sur cet appareil : la carte suivra votre direction de marche'); }, 3500);
   }catch(e){ toast('Boussole indisponible ici'); }
 }
-$('#fMini').onclick = e => { if(e.target.closest('#fDot')) return; setMin(false); };
+$('#fMini').onclick = e => { if(e.target.closest('#fDot,#fPlans')) return; setMin(false); };
 /* bouton rouge : maintenir, glisser vers un statut, relâcher -> porte suivante / arrêt suivant */
 {
   const dot = $('#fDot'), rad = $('#radial');
@@ -1738,6 +1822,7 @@ function updMini(){
   const d = TRK.ll ? hav(TRK.ll, s.ll) : null;
   const left = s.recs.filter(r=>!S.status[r.id]?.s).length;
   $('#fMiniN').textContent = S.fieldIdx+1;
+  const pu = plansUrl(s.ll, t.travel); $('#fPlans').href = pu; $('#fPlansH').href = pu;
   $('#fDot').classList.toggle('pulse', S.arrived===S.fieldIdx && left>0);
   $('#fMiniTxt').innerHTML = `<div class="ad">${esc(s.street)}</div><div class="sub">${S.arrived===S.fieldIdx && left ? '<b style="color:var(--red)">Arrivé · maintenez « Noter »</b>' : left ? `${left}/${s.n} porte${s.n>1?'s':''} à faire` : 'terminé ✓'}${d!=null?` · <span class="dd">à ${fmtKm(d)}</span>`:''}</div>`;
   const de = $('#fDist'); if(de) de.textContent = d!=null ? `à ${fmtKm(d)} de vous` : '';
@@ -1902,9 +1987,9 @@ function renderField(){
   renderTour(false);
   $('#fNext').textContent = i===t.stops.length-1 ? 'Bilan →' : 'Suiv. →';
   $('#fBody').innerHTML = `${S.arrived===i && !allDone?`<div class="arrive">Vous êtes arrivé. Ont-ils répondu ?<small>Touchez le statut de chaque porte.</small></div>`:''}${allDone?`<div class="donebar"><span>Adresse terminée</span><button class="btn sm" id="fGo">${next?'Arrêt suivant →':'Voir le bilan →'}</button></div>`:''}
-    <div class="sub">${esc(s.city)}</div><h3>${esc(s.street)}</h3>
+    <div class="sub">${esc(s.city)}</div><h3><a target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">${esc(s.street)}</a></h3>
     <div class="sub" style="margin-bottom:12px">${s.n} logement${s.n>1?'s':''} · DPE ${esc(relD(s.last))} · <span class="dd" id="fDist"></span></div>
-    ${S.arrived===i && !allDone?'':`<div class="ext two"><a class="btn" target="_blank" rel="noopener" href="${plansUrl(s.ll,t.travel)}">Ouvrir dans Plans ↗</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Voir la façade ↗</a></div>`}
+    ${`<div class="ext one"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${s.ll[0]},${s.ll[1]}">Voir la façade ↗</a></div>`}
     ${s.n>1?`<div class="quick"><button class="btn" data-all="absent">Tous absents</button></div>`:''}
     ${s.recs.map(r=>logementHtml(r,true,true)).join('')}
     ${next?`<p class="hint">Ensuite : ${esc(next.street)} · ${fmtKm(tt.legs[i+1].legD)} · ${fmtDur(tt.legs[i+1].legT)}</p>`:'<p class="hint">Dernier arrêt. Bonne fin de tournée !</p>'}`;
@@ -1974,7 +2059,7 @@ if(S.tour){ renderTour(false); }
 renderList(); renderTrack(); renderSaved();
 importTourFromHash();
 window.__dpef = S;
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}); window.__map = map;
+if('serviceWorker' in navigator && location.protocol==='https:') { navigator.serviceWorker.register('sw.js').then(reg=>{ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') reg.update().catch(()=>{}); }); }).catch(()=>{}); let hadCtl = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!hadCtl){ hadCtl = true; return; } if(document.body.classList.contains('fieldon')||document.querySelector('.modal.on')) toast('Nouvelle version de FINDPE prête : elle s\'appliquera à la prochaine ouverture', 4000); else location.reload(); }); } window.__map = map;
 }
 </script>
 </body>
