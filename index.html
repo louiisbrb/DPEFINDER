@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>FINDPE · tournées de prospection</title>
 <meta name="description" content="Carte des DPE récents (données ADEME), filtres par étiquette et date, tournées de prospection optimisées et suivi porte à porte.">
@@ -372,6 +373,41 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
  .logement{padding:10px}
 }
 @media(max-width:860px) and (pointer:coarse){.leaflet-control-zoom{display:none}}
+/* --- v13 : carte plein écran, sans en-tête, plus fluide --- */
+html{-webkit-tap-highlight-color:transparent}
+.btn,.chip,.seg button,.tabs button,.stbtns button,.lab{transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .18s,border-color .18s,color .18s,box-shadow .18s}
+.btn:active,.chip:active,.seg button:active,.stbtns button:active,.lab:active,.item:active,.ag:active{transform:scale(.97)}
+.view.on{animation:vin .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes vin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.maptools .btn,.maptools select{border:0;border-radius:12px;min-height:42px;padding:0 14px;font-weight:650;
+ background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);
+ box-shadow:0 4px 16px #0002,0 0 0 .5px #0001}
+.maptools #mField{background:var(--red);color:#fff;box-shadow:0 6px 18px #e3120b55}
+.legend{border-radius:12px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+@media(min-width:861px){#mField{display:none!important}}
+.fieldon #mField{display:none!important}
+.drawer{visibility:hidden;transition:transform .28s cubic-bezier(.16,1,.3,1),visibility 0s linear .28s}
+.drawer.on{visibility:visible;transition:transform .28s cubic-bezier(.16,1,.3,1),visibility 0s}
+.drawer:not(.on){box-shadow:none}
+@media(max-width:860px){.maptools{gap:8px}.maptools .btn,.maptools select{min-height:38px;padding:0 12px;font-size:14px}.maptools select{max-width:124px}}
+@media(max-width:860px){
+ .top{display:none}
+ .app{height:auto;min-height:100%}
+ .mapwrap{height:56vh!important;min-height:320px!important}
+ .mapwrap::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 18px);background:linear-gradient(#0006,#0000);z-index:801;pointer-events:none}
+ .maptools{top:calc(10px + env(safe-area-inset-top))!important}
+ .loading{top:calc(12px + env(safe-area-inset-top))}
+ .leaflet-top{top:env(safe-area-inset-top)}
+ .tabs{top:calc(max(56vh,320px) - 18px)!important;margin-top:-18px;border-radius:18px 18px 0 0;border-bottom:1px solid var(--line);box-shadow:0 -8px 24px #0000001f;padding-top:12px;position:sticky;z-index:6;background:var(--bg)}
+ .tabs::before{content:'';position:absolute;left:50%;top:6px;width:36px;height:5px;border-radius:3px;background:var(--line);transform:translateX(-50%)}
+ .tabs button{padding-top:6px}
+ .mapwrap .leaflet-bottom{bottom:18px}
+ .legend{bottom:30px}
+ .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+ .maphint{bottom:34px}
+ .fieldon .mapwrap{height:auto!important}
+ .fieldon .mapwrap .leaflet-bottom{bottom:0}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.top,.tabs,.maptools,.mapwrap,.exports,.ord{display:none!important}.app{display:block}.view{display:block!important;overflow:visible}}
 </style>
@@ -388,6 +424,7 @@ body.navon .maptools{top:calc(var(--navh,96px) + 20px + env(safe-area-inset-top)
     <div id="map" role="application" aria-label="Carte des DPE"></div>
     <div class="loading" id="loading">Chargement…</div>
     <div class="maptools">
+      <button class="btn sm" id="mField" hidden>▶ Tournée</button>
       <button class="btn sm" id="locate" title="Me localiser">Ma position</button>
       <button class="btn sm" id="mOrient" title="Tourner la carte dans le sens où vous regardez">Orienter</button>
       <button class="btn sm" id="north" title="Remettre le nord en haut" hidden><span id="northArrow" style="display:inline-block;color:var(--red);font-weight:800">▲</span> Nord</button>
@@ -643,6 +680,7 @@ const SPEED = {foot:{v:4.5,k:1.3,l:'à pied',osrm:'routed-foot/route/v1/foot',gm
 /* page fixe sur iPhone : on bloque le zoom de la page (pincer, double-tap), la carte garde ses gestes */
 ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive:false}));
 document.addEventListener('touchmove', e => { if(e.touches.length > 1 && !e.target.closest('.leaflet-container')) e.preventDefault(); }, {passive:false});
+const pageSc = () => (getComputedStyle(document.body).overflowY !== 'visible' && document.body.scrollHeight > document.body.clientHeight + 1) ? document.body : document.scrollingElement;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -762,7 +800,7 @@ function setMapMode(mode, txt, finish){
   $('#maphintTxt').textContent = txt || '';
   $('#maphintBtn').hidden = !finish;
   map.getContainer().style.cursor = mode ? 'crosshair' : '';
-  if(mode && innerWidth<=860) window.scrollTo({top:0,behavior:'smooth'});
+  if(mode && innerWidth<=860) pageSc().scrollTo({top:0,behavior:'smooth'});
 }
 $('#maphintCancel').onclick = () => { if(S.mapMode==='poly'){ tmpPoly=[]; drawLayer.clearLayers(); drawZone(); } setMapMode(null); };
 $('#maphintBtn').onclick = () => finishPoly();
@@ -1456,7 +1494,7 @@ function tourTimes(t){
 function renderTour(fit){
   const t = S.tour; const box = $('#tourOut');
   tourLayer.clearLayers();
-  $('#openField').disabled = !t || !t.stops.length;
+  $('#openField').disabled = !t || !t.stops.length; $('#mField').hidden = !t || !t.stops.length;
   $('#cntTour').textContent = t ? t.stops.length : '–';
   if(!t){ box.innerHTML=''; return; }
   const tt = tourTimes(t);
@@ -1951,12 +1989,12 @@ function renderSaved(){
    Mode terrain
    ========================================================= */
 function firstTodo(){ const t=S.tour; if(!t) return 0; const i = t.stops.findIndex(s=>s.recs.some(r=>!S.status[r.id]?.s)); return i<0?0:i; }
-function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); renderField.idx = -1; if(!S.tours.some(x=>x.id===S.tour.id)) saveTour(true); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860){ scrollTo({top:0}); } setMin(false); syncLayers(); startTrack(); setTimeout(()=>{ map.invalidateSize(); renderField(); requestAnimationFrame(()=>{ const s=S.tour.stops[S.fieldIdx]; if(TRK.ll && hav(TRK.ll,s.ll)<2500) fitVisible([TRK.ll,s.ll]); else viewAt(s.ll,17); }); },80); }
+function openField(i){ if(!S.tour||!S.tour.stops.length) return; closeDrawer(); renderField.idx = -1; if(!S.tours.some(x=>x.id===S.tour.id)) saveTour(true); S.fieldIdx = i||0; $('#field').classList.add('on'); document.body.classList.add('fieldon'); if(innerWidth<=860){ pageSc().scrollTo({top:0}); } setMin(false); syncLayers(); startTrack(); setTimeout(()=>{ map.invalidateSize(); renderField(); requestAnimationFrame(()=>{ const s=S.tour.stops[S.fieldIdx]; if(TRK.ll && hav(TRK.ll,s.ll)<2500) fitVisible([TRK.ll,s.ll]); else viewAt(s.ll,17); }); },80); }
 $('#fMin').onclick = () => { setMin(!$('#field').classList.contains('min')); setTimeout(()=>{ const s=S.tour.stops[S.fieldIdx]; if(!NAV.on && s) viewAt(s.ll); }, 30); };
 $('#fCompass').onclick = toggleOrient;
 $('#mOrient').onclick = toggleOrient;
 function closeField(){ S.guiding = false; setHU(false); stopNav(); stopTrack(); setMin(false); $('#field').classList.remove('on'); document.body.classList.remove('fieldon'); syncLayers(); renderTour(false); setTimeout(()=>map.invalidateSize(),60); }
-$('#openField').onclick = () => openField(firstTodo());
+$('#openField').onclick = $('#mField').onclick = () => openField(firstTodo());
 $('#fClose').onclick = closeField;
 $('#fPrev').onclick = () => { if(S.fieldIdx>0){ S.fieldIdx--; renderField(); $('#fBody').scrollTop=0; } };
 $('#fNext').onclick = () => { if(S.fieldIdx<S.tour.stops.length-1){ S.fieldIdx++; renderField(); $('#fBody').scrollTop=0; } else { renderRecap(); } };
@@ -2052,7 +2090,7 @@ $('#wipe').onclick = () => { if(Date.now()-wipeArm > 4000){ wipeArm = Date.now()
 /* =========================================================
    Onglets & démarrage
    ========================================================= */
-function switchTab(id){ $$('.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===id)); $$('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+id)); if(innerWidth<=860){ const tb=$('.tabs'); const y = tb.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(tb).top)||0); if(scrollY > y) scrollTo({top:y}); } }
+function switchTab(id){ $$('.tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.tab===id)); $$('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+id)); if(innerWidth<=860){ const sc=pageSc(), tb=$('.tabs'); const y = $('.panel').getBoundingClientRect().top + sc.scrollTop + (parseFloat(getComputedStyle(tb).marginTop)||0) - (parseFloat(getComputedStyle(tb).top)||0); if(sc.scrollTop > y + 1) sc.scrollTo({top:Math.max(0,y)}); } }
 $$('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 setZone(S.zone);
 if(S.tour){ renderTour(false); }
